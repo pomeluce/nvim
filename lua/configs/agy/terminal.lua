@@ -25,7 +25,30 @@ function M.winbar_title()
   return ('%d: 󰚩 Antigravity CLI'):format(instance)
 end
 
-local function set_winbar(win) vim.wo[win].winbar = "%#Title#%{v:lua.require('configs.agy.terminal').winbar_title()}%*" end
+local WINBAR = "%#Title#%{v:lua.require('configs.agy.terminal').winbar_title()}%*"
+
+local function set_winbar(win)
+  if vim.wo[win].winbar ~= WINBAR then vim.wo[win].winbar = WINBAR end
+end
+
+local function configure_window(win)
+  local options = vim.wo[win]
+  options.number = false
+  options.relativenumber = false
+  options.signcolumn = 'no'
+  options.foldcolumn = '0'
+  options.statuscolumn = ''
+  options.scrolloff = 0
+  options.sidescrolloff = 0
+  options.winfixwidth = true
+  set_winbar(win)
+end
+
+local function inner_size(win)
+  local info = vim.fn.getwininfo(win)[1]
+  if not info then return nil, nil end
+  return math.max(1, info.width - info.textoff), math.max(1, info.height)
+end
 
 local function hide_window(session, win)
   local tab = api.nvim_win_get_tabpage(win)
@@ -162,15 +185,22 @@ local function refresh_view(session, resize)
   if not win or not session.job then return end
 
   -- A full-screen TUI can leave a stale horizontal offset after the PTY size changes.
-  if resize then pcall(vim.fn.jobresize, session.job, api.nvim_win_get_width(win), api.nvim_win_get_height(win)) end
+  if resize then
+    local cols, rows = inner_size(win)
+    if cols and rows then pcall(vim.fn.jobresize, session.job, cols, rows) end
+  end
+  local reset = false
   api.nvim_win_call(win, function()
     local view = vim.fn.winsaveview()
     if view.leftcol == 0 and view.skipcol == 0 then return end
     view.leftcol = 0
     view.skipcol = 0
     vim.fn.winrestview(view)
+    reset = true
   end)
-  vim.cmd.redraw({ bang = true })
+  if reset then vim.schedule(function()
+    if M.visible(session) then vim.cmd.redraw({ bang = true }) end
+  end) end
 end
 
 local function watch_terminal(session, buf)
@@ -192,7 +222,7 @@ local function watch_terminal(session, buf)
     callback = function()
       local win = api.nvim_get_current_win()
       if session.job and api.nvim_win_get_buf(win) == buf then
-        set_winbar(win)
+        configure_window(win)
         api.nvim_win_call(win, function() vim.cmd.startinsert() end)
       end
     end,
@@ -200,7 +230,10 @@ local function watch_terminal(session, buf)
 
   api.nvim_create_autocmd('TermLeave', {
     buffer = buf,
-    callback = function() vim.wo.sidescrolloff = 0 end,
+    callback = function()
+      vim.wo.scrolloff = 0
+      vim.wo.sidescrolloff = 0
+    end,
   })
 
   api.nvim_create_autocmd({ 'WinResized', 'VimResized' }, {
@@ -212,7 +245,9 @@ local function watch_terminal(session, buf)
     buffer = buf,
     callback = function(event)
       if session.buf ~= buf then return end
-      if event.data.sequence:match('^\27%][02];') then vim.schedule(function() vim.cmd.redrawstatus() end) end
+      if event.data.sequence:match('^\27%][02];') then vim.schedule(function()
+        if M.visible(session) then vim.cmd.redrawstatus() end
+      end) end
     end,
   })
 
@@ -289,17 +324,22 @@ function M.show(session, config, focus, args)
   local buf = buffer_for(session)
   if not win then
     local width = math.max(1, math.floor(vim.o.columns * config.split_width_percentage))
-    win = api.nvim_open_win(buf, false, { split = 'right', win = -1, width = width })
-    local options = vim.wo[win]
-    options.number = false
-    options.relativenumber = false
-    options.signcolumn = 'no'
-    options.foldcolumn = '0'
-    options.statuscolumn = ''
-    options.winfixwidth = true
+    if session.job then
+      local placeholder = api.nvim_create_buf(false, true)
+      win = api.nvim_open_win(placeholder, false, { split = 'right', win = -1, width = width })
+      configure_window(win)
+      vim.cmd.redraw()
+      api.nvim_win_set_buf(win, buf)
+      if api.nvim_buf_is_valid(placeholder) then api.nvim_buf_delete(placeholder, { force = true }) end
+    else
+      win = api.nvim_open_win(buf, false, { split = 'right', win = -1, width = width })
+      configure_window(win)
+      vim.cmd.redraw()
+    end
+  else
+    configure_window(win)
   end
   if not session.job then start(session, config, win, args) end
-  set_winbar(win)
   refresh_view(session, false)
   if focus then
     api.nvim_set_current_win(win)
