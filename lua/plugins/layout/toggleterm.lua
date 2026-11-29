@@ -26,7 +26,7 @@ vim.api.nvim_create_autocmd('UIEnter', {
 
       vim.api.nvim_create_autocmd('FileType', {
         group = vim.api.nvim_create_augroup('DisableTerminalToggleInAgents', { clear = true }),
-        pattern = { 'claudecode', 'codex-terminal' },
+        pattern = { 'claudecode', 'codex-terminal', 'agy-terminal' },
         callback = function(event) vim.keymap.set('t', '<C-t>', '<C-t>', { buffer = event.buf, remap = false, silent = true }) end,
       })
 
