@@ -9,7 +9,19 @@ function M.visible(session)
   end
 end
 
-local function set_winbar(win) vim.wo[win].winbar = "%#Title#%{get(b:, 'codex_instance', 1)}:  Codex CLI%*" end
+function M.winbar_title()
+  local win = vim.g.statusline_winid
+  local buf = (win and win ~= 0 and api.nvim_win_is_valid(win)) and api.nvim_win_get_buf(win) or 0
+  local instance = vim.b[buf].codex_instance or 1
+  local title = vim.b[buf].term_title
+  if type(title) == 'string' then
+    title = vim.trim(title)
+    if title ~= '' and not vim.startswith(title, 'term://') and not vim.startswith(title, '/') then return ('%d: %s'):format(instance, title) end
+  end
+  return ('%d:  Codex CLI'):format(instance)
+end
+
+local function set_winbar(win) vim.wo[win].winbar = "%#Title#%{v:lua.require('configs.codex.terminal').winbar_title()}%*" end
 
 local function hide_window(session, win)
   local tab = api.nvim_win_get_tabpage(win)
@@ -116,6 +128,10 @@ local function watch_terminal(session, buf)
     buffer = buf,
     callback = function(event)
       if session.buf ~= buf then return end
+      if event.data.sequence:match('^\27%][02];') then
+        vim.schedule(function() vim.cmd.redrawstatus() end)
+        return
+      end
       local data = event.data.sequence:match('^\27%]7501;state=(.*)$')
       if not data then return end
 
