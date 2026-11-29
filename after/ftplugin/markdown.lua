@@ -52,7 +52,12 @@ local opts = {
       favorite = { raw = '[~]', rendered = '', highlight = 'RenderMarkdownMath', scope_highlight = 'RenderMarkdownMath' },
     },
   },
-  pipe_table = { alignment_indicator = '─', border = { '╭', '┬', '╮', '├', '┼', '┤', '╰', '┴', '╯', '│', '─' } },
+  pipe_table = {
+    cell = 'trimmed',
+    wrap = true,
+    alignment_indicator = '─',
+    border = { '╭', '┬', '╮', '├', '┼', '┤', '╰', '┴', '╯', '│', '─' },
+  },
   link = {
     wiki = { icon = ' ', highlight = 'RenderMarkdownWikiLink', scope_highlight = 'RenderMarkdownWikiLink' },
     image = ' ',
