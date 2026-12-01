@@ -1,110 +1,80 @@
-PackUtils.load({ name = 'base16-nvim' }, function()
-  require('base16-colorscheme').setup({
-    base00 = '#2b2a29',
-    base01 = '#3b3938',
-    base02 = '#4d4a48',
-    base03 = '#706b68',
-    base04 = '#96918e',
-    base05 = '#b8b4b1',
-    base06 = '#d0ccca',
-    base07 = '#e5e1df',
-    base08 = '#ed7779',
-    base09 = '#df9a77',
-    base0A = '#d9ad70',
-    base0B = '#98c379',
-    base0C = '#70ad84',
-    base0D = '#78b8b0',
-    base0E = '#d47b9a',
-    base0F = '#a197cf',
-  })
-  vim.cmd.highlight({ 'Normal', 'guibg=NONE', 'ctermbg=NONE' })
-  vim.cmd.highlight({ 'NonText', 'guibg=NONE', 'ctermbg=NONE' })
-  vim.cmd.highlight({ 'SignColumn', 'guibg=NONE', 'ctermbg=NONE' })
-  vim.cmd.highlight({ 'LineNr', 'guibg=NONE', 'ctermbg=NONE' })
-  vim.cmd.highlight({ 'LineNrAbove', 'guibg=NONE', 'ctermbg=NONE' })
-  vim.cmd.highlight({ 'LineNrBelow', 'guibg=NONE', 'ctermbg=NONE' })
-end)
+local theme = require('theme')
+local palette = require('theme.palette')
+local settings = require('settings')
 
---- @param name string
---- @param val vim.api.keyset.highlight
-local set_hl = function(name, val) vim.api.nvim_set_hl(0, name, val) end
+local function resolve_filter(configured)
+  if type(configured) == 'string' and configured ~= '' then
+    local normalized = configured:lower()
+    if palette.raw[normalized] then return normalized end
+    vim.notify(string.format("Unknown theme filter '%s' in settings.toml, falling back to 'ristretto'", configured), vim.log.levels.WARN)
+  end
+  return 'ristretto'
+end
+
+local theme_cfg = settings.theme or {}
+local default_filter = resolve_filter(theme_cfg.filter)
+
+theme.setup({
+  filter = default_filter,
+  transparent = theme_cfg.transparent,
+  transparent_light = theme_cfg.transparent_light,
+})
+
+vim.cmd.colorscheme('monokai-pro-' .. default_filter)
 
 vim.api.nvim_create_autocmd('UIEnter', {
   group = vim.api.nvim_create_augroup('SetupTheme', { clear = true }),
-  callback = function()
-    local palette = require('base16-colorscheme').colors
+  callback = function() theme.apply_plugins() end,
+})
 
-    set_hl('AvanteSidebarWinSeparator', { fg = palette.base04, bg = 'NONE' })
-    set_hl('AvanteSidebarWinHorizontalSeparator', { fg = palette.base04, bg = 'NONE' })
-    set_hl('BlinkCmpLabel', { fg = palette.base05, bold = false })
-    set_hl('BlinkCmpLabelMatch', { fg = palette.base0D, bold = true })
-    set_hl('BlinkCmpMenu', { fg = palette.base05, bg = 'NONE' })
-    set_hl('BlinkCmpMenuBorder', { fg = palette.base03, bg = 'NONE' })
-    set_hl('BlinkCmpMenuSelection', { fg = palette.base00, bg = palette.base0D })
-    set_hl('BlinkCmpDoc', { fg = palette.base05, bg = 'NONE' })
-    set_hl('BlinkCmpDocBorder', { fg = palette.base03, bg = 'NONE' })
-    set_hl('BlinkCmpDocSeparator', { fg = palette.base03, bg = 'NONE' })
-    set_hl('BlinkCmpDocCursorLine', { fg = palette.base05, bg = 'NONE' })
-    set_hl('BlinkCmpSignatureHelp', { fg = palette.base05, bg = 'NONE' })
-    set_hl('BlinkCmpSignatureHelpBorder', { fg = palette.base03, bg = 'NONE' })
-    set_hl('BlinkCmpSignatureHelpActiveParameter', { fg = palette.base0D, bg = 'NONE', bold = true })
-    set_hl('Comment', { fg = palette.base04, italic = true })
-    set_hl('@comment', { link = 'Comment' })
-    set_hl('TSComment', { link = 'Comment' })
-    set_hl('CursorLineNr', { fg = palette.base0A, bold = true })
-    set_hl('DiagnosticError', { fg = palette.base08 })
-    set_hl('DiagnosticWarn', { fg = palette.base0A })
-    set_hl('DiagnosticInfo', { fg = palette.base0D })
-    set_hl('DiagnosticHint', { fg = palette.base0C })
-    set_hl('DiagnosticOk', { fg = palette.base0B })
-    set_hl('DiagnosticFloatingError', { fg = palette.base08, bg = 'NONE' })
-    set_hl('DiagnosticFloatingWarn', { fg = palette.base0A, bg = 'NONE' })
-    set_hl('DiagnosticFloatingInfo', { fg = palette.base0D, bg = 'NONE' })
-    set_hl('DiagnosticFloatingHint', { fg = palette.base0C, bg = 'NONE' })
-    set_hl('DiagnosticFloatingOk', { fg = palette.base0B, bg = 'NONE' })
-    set_hl('FloatBorder', { fg = palette.base03, bg = 'NONE' })
-    set_hl('FloatTitle', { fg = palette.base0D, bg = 'NONE', bold = true })
-    set_hl('JavaRunnerTab', { fg = palette.base04, bg = palette.base01 })
-    set_hl('LineNr', { fg = palette.base03, bg = 'NONE' })
-    set_hl('LineNrAbove', { link = 'LineNr' })
-    set_hl('LineNrBelow', { link = 'LineNr' })
-    set_hl('MiniFilesTitle', { fg = palette.base04, bg = 'NONE' })
-    set_hl('MiniFilesTitleFocused', { fg = palette.base0D, bg = 'NONE', bold = true })
-    set_hl('NonText', { fg = palette.base03 })
-    set_hl('NormalFloat', { fg = palette.base05, bg = 'NONE' })
-    set_hl('NvimTreeCursorLine', { link = 'CursorLine' })
-    set_hl('NvimTreeFolderIcon', { fg = palette.base0D })
-    set_hl('Pmenu', { fg = palette.base05, bg = 'NONE' })
-    set_hl('PmenuSel', { fg = palette.base07, bg = palette.base02, bold = true })
-    set_hl('SnacksPickerPrompt', { fg = palette.base0D, bold = true })
-    set_hl('SnacksPickerDir', { fg = palette.base04 })
-    set_hl('SnacksTitle', { fg = palette.base00, bg = palette.base0D, bold = true })
-    set_hl('SnacksPickerToggle', { fg = palette.base00, bg = palette.base0D, bold = true })
-    set_hl('SnacksPickerTitle', { fg = palette.base00, bg = palette.base0D, bold = true })
-    set_hl('WinBarNc', { fg = palette.base04, bg = 'NONE' })
-    set_hl('WinSeparator', { fg = palette.base03, bg = 'NONE' })
-    set_hl('TreesitterContext', { link = 'FloatBorder' })
-    set_hl('TabLine', { fg = palette.base04 })
+local max_name_width = 0
+for _, name in ipairs(palette.filters) do
+  local width = vim.fn.strdisplaywidth(palette.labels[name].name)
+  if width > max_name_width then max_name_width = width end
+end
 
-    local groups = {
-      'Folded',
-      'GitSignsAdd',
-      'GitSignsChange',
-      'GitSignsDelete',
-      'GitSignsUntracked',
-      'GitSignsStagedAdd',
-      'GitSignsStagedChange',
-      'GitSignsStagedDelete',
-      'GitSignsStagedUntracked',
-      'NormalNc',
-      'StatusLine',
-      'TabLineFill',
-      'WinBar',
-    }
-    for _, group in ipairs(groups) do
-      local hl = vim.tbl_extend('force', vim.api.nvim_get_hl(0, { name = group, link = false }), { bg = 'NONE' })
-      hl.default = hl.default == true and false or nil
-      set_hl(group, hl)
+local function apply_filter(filter)
+  vim.cmd.colorscheme('monokai-pro-' .. filter)
+  local info = palette.labels[filter]
+  vim.notify(string.format('Monokai Pro: %s (%s)', info.name, info.desc), vim.log.levels.INFO)
+end
+
+vim.api.nvim_create_user_command('MonokaiPro', function(opts)
+  if opts.args ~= '' then
+    if not palette.raw[opts.args] then
+      vim.notify('Unknown Monokai Pro filter: ' .. opts.args, vim.log.levels.WARN)
+      return
     end
+    apply_filter(opts.args)
+    return
+  end
+
+  local current = palette.get().name
+  vim.ui.select(palette.filters, {
+    prompt = 'Monokai Pro Filter',
+    format_item = function(item)
+      local info = palette.labels[item]
+      local marker = item == current and '● ' or '  '
+      local pad = string.rep(' ', max_name_width - vim.fn.strdisplaywidth(info.name))
+      return string.format('%s%s%s  :  %s', marker, info.name, pad, info.desc)
+    end,
+  }, function(choice)
+    if choice then apply_filter(choice) end
+  end)
+end, {
+  nargs = '?',
+  desc = 'Switch Monokai Pro colorscheme filter',
+  complete = function(arg_lead)
+    local matches = {}
+    local lead = arg_lead:lower()
+    for _, name in ipairs(palette.filters) do
+      if name:lower():find(lead, 1, true) == 1 then table.insert(matches, name) end
+    end
+    return matches
   end,
+})
+
+vim.api.nvim_create_user_command('MonokaiTransparent', function() theme.toggle_transparent() end, {
+  nargs = 0,
+  desc = 'Toggle Monokai Pro transparent background',
 })

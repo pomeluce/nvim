@@ -16,10 +16,10 @@ vim.api.nvim_create_autocmd('UIEnter', {
       local map = vim.keymap.set
 
       -- tab 栏高亮: 仅文字颜色, 无背景
-      local p = require('base16-colorscheme').colors
-      vim.api.nvim_set_hl(0, 'TermTabActive', { fg = p.base0E, bold = true })
-      vim.api.nvim_set_hl(0, 'TermTab', { fg = p.base04 })
-      vim.api.nvim_set_hl(0, 'TermTabSep', { fg = p.base02 })
+      local p = require('theme.palette').get()
+      vim.api.nvim_set_hl(0, 'TermTabActive', { fg = p.purple, bold = true })
+      vim.api.nvim_set_hl(0, 'TermTab', { fg = p.dimmed2 })
+      vim.api.nvim_set_hl(0, 'TermTabSep', { fg = p.dimmed5 })
 
       -- 隐藏时打开终端; 可见时作为一次性前导键读取一个 tab 操作。
       map({ 'n', 't' }, '<C-t>', term.toggle_or_prefix, { desc = 'Terminal toggle/prefix' })

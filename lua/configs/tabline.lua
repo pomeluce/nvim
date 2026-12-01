@@ -1,5 +1,4 @@
--- local palette = require('catppuccin.palettes').get_palette('mocha')
-local palette = require('base16-colorscheme').colors
+local function get_palette() return require('theme.palette').get() end
 local tabufs = require('configs.tabufs')
 
 return {
@@ -36,7 +35,7 @@ return {
       local pad = math.ceil(width - #title)
       return '   ' .. title .. string.rep(' ', pad - 2)
     end,
-    hl = function(self) return vim.api.nvim_get_current_win() == self.winid and { fg = palette.base0E } or {} end,
+    hl = function(self) return vim.api.nvim_get_current_win() == self.winid and { fg = get_palette().purple } or {} end,
   },
   -- buffer
   {
@@ -45,7 +44,10 @@ return {
         -- filename
         {
           init = function(self) self.filename = vim.api.nvim_buf_get_name(self.bufnr) end,
-          hl = function(self) return { fg = self.is_active and palette.base06 or palette.base04 } end,
+          hl = function(self)
+            local p = get_palette()
+            return { fg = self.is_active and p.text or p.dimmed2 }
+          end,
           on_click = {
             callback = function(_, minwid, _, button)
               if button == 'm' then
@@ -99,7 +101,7 @@ return {
           {
             condition = function(self) return vim.api.nvim_get_option_value('modified', { buf = self.bufnr }) end,
             provider = ' ',
-            hl = { fg = palette.base0B },
+            hl = function() return { fg = get_palette().green } end,
           },
         },
         -- close
@@ -111,7 +113,10 @@ return {
             { provider = string.rep(' ', 1) },
             {
               provider = '',
-              hl = function(self) return { fg = self.is_active and palette.base08 or palette.base04 } end,
+              hl = function(self)
+                local p = get_palette()
+                return { fg = self.is_active and p.red or p.dimmed2 }
+              end,
               on_click = {
                 callback = function(_, minwid)
                   vim.schedule(function()
@@ -129,12 +134,18 @@ return {
       -- 左截断
       {
         provider = '  ',
-        hl = function(self) return { fg = self.is_active and palette.base04 or palette.base06 } end,
+        hl = function(self)
+          local p = get_palette()
+          return { fg = self.is_active and p.dimmed2 or p.text }
+        end,
       },
       -- 右截断
       {
         provider = '  ',
-        hl = function(self) return { fg = self.is_active and palette.base04 or palette.base06 } end,
+        hl = function(self)
+          local p = get_palette()
+          return { fg = self.is_active and p.dimmed2 or p.text }
+        end,
       },
       tabufs.get_bufs,
       false
@@ -146,7 +157,10 @@ return {
     condition = function() return #vim.api.nvim_list_tabpages() >= 2 end,
     require('heirline.utils').make_tablist({
       provider = function(self) return '%' .. self.tabnr .. 'T ' .. self.tabnr .. ' %T' end,
-      hl = function(self) return self.is_active and { bg = palette.base0E, fg = palette.base00 } or { fg = palette.base04, bg = palette.base01 } end,
+      hl = function(self)
+        local p = get_palette()
+        return self.is_active and { bg = p.purple, fg = p.bg } or { fg = p.dimmed2, bg = p.surface }
+      end,
       -- 关闭按钮
       {
         condition = function(self) return self.is_active end,

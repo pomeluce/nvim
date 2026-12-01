@@ -1,5 +1,5 @@
 local utils = require('heirline.utils')
-local palette = require('base16-colorscheme').colors
+local function get_palette() return require('theme.palette').get() end
 local conditions = require('heirline.conditions')
 
 local function get_hl_fg(hl) return vim.api.nvim_get_hl(0, { name = hl }).fg end
@@ -67,14 +67,15 @@ local modes = {
 }
 
 local mode_hl = {
-  ['Normal'] = palette.base0D,
-  ['Insert'] = palette.base0E,
-  ['Visual'] = palette.base0F,
-  ['Select'] = palette.base0F,
-  ['Terminal'] = palette.base0B,
-  ['NTerminal'] = palette.base0A,
-  ['Confirm'] = palette.base09,
-  ['Command'] = palette.base08,
+  ['Normal'] = 'accent',
+  ['Insert'] = 'green',
+  ['Visual'] = 'purple',
+  ['Select'] = 'purple',
+  ['Replace'] = 'red',
+  ['Terminal'] = 'cyan',
+  ['NTerminal'] = 'yellow',
+  ['Confirm'] = 'orange',
+  ['Command'] = 'red',
 }
 
 local lsp_msg = ''
@@ -112,16 +113,31 @@ return {
     },
     -- mode
     {
-      { provider = icons.mode.left, hl = function(self) return { fg = mode_hl[modes[self.mode][2]] } end },
+      { provider = icons.mode.left, hl = function(self) return { fg = get_palette()[mode_hl[modes[self.mode][2]]] } end },
       {
         provider = function(self) return ' %2(' .. modes[self.mode][1] .. '%)' end,
-        hl = function(self) return { fg = palette.base00, bg = mode_hl[modes[self.mode][2]], bold = true } end,
+        hl = function(self)
+          local p = get_palette()
+          return { fg = p.bg, bg = p[mode_hl[modes[self.mode][2]]], bold = true }
+        end,
       },
-      { provider = icons.mode.right, hl = function(self) return { fg = mode_hl[modes[self.mode][2]], bg = palette.base03 } end },
+      {
+        provider = icons.mode.right,
+        hl = function(self)
+          local p = get_palette()
+          return { fg = p[mode_hl[modes[self.mode][2]]], bg = p.dimmed4 }
+        end,
+      },
     },
     -- filename
     {
-      { provider = icons.file.left, hl = { fg = palette.base01, bg = palette.base03 } },
+      {
+        provider = icons.file.left,
+        hl = function()
+          local p = get_palette()
+          return { fg = p.surface, bg = p.dimmed4 }
+        end,
+      },
       {
         init = function(self)
           local name = vim.fn.fnamemodify(self.filename, ':t')
@@ -132,7 +148,10 @@ return {
           end
         end,
         provider = function(self) return self.icon and (' ' .. self.icon .. ' ') end,
-        hl = { fg = palette.base06, bg = palette.base01 },
+        hl = function()
+          local p = get_palette()
+          return { fg = p.text, bg = p.surface }
+        end,
       },
       {
         provider = function(self)
@@ -141,15 +160,18 @@ return {
           if not conditions.width_percent_below(#name, 0.25) then name = vim.fn.pathshorten(name) end
           return name .. ' '
         end,
-        hl = { fg = palette.base06, bg = palette.base01 },
+        hl = function()
+          local p = get_palette()
+          return { fg = p.text, bg = p.surface }
+        end,
       },
-      { provider = icons.file.right, hl = { fg = palette.base01 } },
+      { provider = icons.file.right, hl = function() return { fg = get_palette().surface } end },
     },
     -- git-branch
     {
       condition = conditions.is_git_repo,
       init = function(self) self.status_dict = vim.b.gitsigns_status_dict end,
-      hl = { fg = palette.base04 },
+      hl = function() return { fg = get_palette().dimmed2 } end,
       -- branch name
       { provider = function(self) return '  %2(' .. self.status_dict.head .. '%) ' end, hl = { bold = true } },
       {
@@ -173,7 +195,7 @@ return {
     },
     { provider = '%=' },
     -- lsp_msg
-    { provider = function() return vim.o.columns < 120 and '' or lsp_msg end, hl = { fg = palette.base06 } },
+    { provider = function() return vim.o.columns < 120 and '' or lsp_msg end, hl = function() return { fg = get_palette().text } end },
     { provider = '%=' },
     -- diagnostics
     {
@@ -185,10 +207,10 @@ return {
         self.hints = #vim.diagnostic.get(0, { severity = vim.diagnostic.severity.HINT })
         self.infos = #vim.diagnostic.get(0, { severity = vim.diagnostic.severity.INFO })
       end,
-      { provider = function(self) return self.infos > 0 and (self.iinfo .. self.infos .. ' ') end, hl = { fg = get_hl_fg('DiagnosticSignInfo') } },
-      { provider = function(self) return self.warns > 0 and (self.iwarn .. self.warns .. ' ') end, hl = { fg = get_hl_fg('DiagnosticSignWarn') } },
-      { provider = function(self) return self.errors > 0 and (self.ierror .. self.errors .. ' ') end, hl = { fg = get_hl_fg('DiagnosticError') } },
-      { provider = function(self) return self.hints > 0 and (self.ihint .. self.hints .. ' ') end, hl = { fg = get_hl_fg('DiagnosticSignHint') } },
+      { provider = function(self) return self.infos > 0 and (self.iinfo .. self.infos .. ' ') end, hl = function() return { fg = get_hl_fg('DiagnosticSignInfo') } end },
+      { provider = function(self) return self.warns > 0 and (self.iwarn .. self.warns .. ' ') end, hl = function() return { fg = get_hl_fg('DiagnosticSignWarn') } end },
+      { provider = function(self) return self.errors > 0 and (self.ierror .. self.errors .. ' ') end, hl = function() return { fg = get_hl_fg('DiagnosticError') } end },
+      { provider = function(self) return self.hints > 0 and (self.ihint .. self.hints .. ' ') end, hl = function() return { fg = get_hl_fg('DiagnosticSignHint') } end },
     },
     -- lsp
     {
@@ -200,32 +222,56 @@ return {
         end
         return ''
       end,
-      hl = { fg = palette.base0B, bold = true },
+      hl = function() return { fg = get_palette().green, bold = true } end,
     },
     -- 目录
     {
-      { provider = icons.cwd, hl = { fg = palette.base08 } },
-      { provider = '󰉋 ', hl = { fg = palette.base00, bg = palette.base08 } },
+      { provider = icons.cwd, hl = function() return { fg = get_palette().red } end },
+      {
+        provider = '󰉋 ',
+        hl = function()
+          local p = get_palette()
+          return { fg = p.bg, bg = p.red }
+        end,
+      },
       {
         conditions = vim.uv.cwd(),
         provider = function()
           local name = vim.uv.cwd()
           return name and ' ' .. (name:match('([^/\\]+)[/\\]*$') or name) .. ' '
         end,
-        hl = { fg = palette.base06, bg = palette.base02 },
+        hl = function()
+          local p = get_palette()
+          return { fg = p.text, bg = p.dimmed5 }
+        end,
       },
     },
     -- cursor
     {
-      { provider = icons.cur, hl = { fg = palette.base09, bg = palette.base02 } },
-      { provider = '󱉯 ', hl = { fg = palette.base00, bg = palette.base09 } },
+      {
+        provider = icons.cur,
+        hl = function()
+          local p = get_palette()
+          return { fg = p.orange, bg = p.dimmed5 }
+        end,
+      },
+      {
+        provider = '󱉯 ',
+        hl = function()
+          local p = get_palette()
+          return { fg = p.bg, bg = p.orange }
+        end,
+      },
       {
         provider = function()
           local line = vim.fn.line('.')
           local col = vim.fn.charcol('.')
           return string.format('%' .. digits(line) + 1 .. 'd:%-' .. digits(col) + 1 .. 'd', line, col)
         end,
-        hl = { fg = palette.base06, bg = palette.base02 },
+        hl = function()
+          local p = get_palette()
+          return { fg = p.text, bg = p.dimmed5 }
+        end,
       },
     }
   ),
