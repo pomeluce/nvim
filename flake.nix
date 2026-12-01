@@ -283,6 +283,39 @@
                     default = { };
                     description = "File-type run command mappings.";
                   };
+
+                  theme = lib.mkOption {
+                    type = lib.types.submodule {
+                      options = {
+                        filter = lib.mkOption {
+                          type = lib.types.enum [
+                            "default"
+                            "machine"
+                            "octagon"
+                            "ristretto"
+                            "spectrum"
+                            "classic"
+                            "light"
+                            "sun"
+                          ];
+                          default = "ristretto";
+                          description = "Monokai Pro colorscheme filter.";
+                        };
+                        transparent = lib.mkOption {
+                          type = lib.types.bool;
+                          default = true;
+                          description = "Enable transparent background for dark filters.";
+                        };
+                        transparent_light = lib.mkOption {
+                          type = lib.types.bool;
+                          default = false;
+                          description = "Enable transparent background for light filters.";
+                        };
+                      };
+                    };
+                    default = { };
+                    description = "Monokai Pro theme settings.";
+                  };
                 };
               };
               default = { };
@@ -349,6 +382,7 @@
                 {
                   "${cfg.configDir}/init.lua".source = "${cfg.package}/init.lua";
                   "${cfg.configDir}/lua".source = "${cfg.package}/lua";
+                  "${cfg.configDir}/colors".source = "${cfg.package}/colors";
                   "${cfg.configDir}/after".source = "${cfg.package}/after";
                   "${cfg.configDir}/snippets".source = "${cfg.package}/snippets";
                   "${cfg.configDir}/types".source = "${cfg.package}/types";
@@ -439,7 +473,7 @@
               runHook preInstall
 
               mkdir -p $out
-              cp -R init.lua lua after snippets types $out/
+              cp -R init.lua lua colors after snippets types $out/
 
               runHook postInstall
             '';
@@ -538,6 +572,7 @@
             package-build = pkgs.runCommand "akiron-vim-package-build-check" { } ''
               test -f ${akvimPackage}/init.lua
               test -d ${akvimPackage}/lua
+              test -d ${akvimPackage}/colors
               test -d ${akvimPackage}/after
               test -d ${akvimPackage}/snippets
               test -d ${akvimPackage}/types

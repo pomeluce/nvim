@@ -1,6 +1,4 @@
 vim.g.nvim_tree_firsttime = 1
-vim.cmd('hi! NvimTreeCursorLine cterm=NONE ctermbg=238')
-vim.cmd('hi! link NvimTreeFolderIcon NvimTreeFolderName')
 
 vim.api.nvim_create_autocmd('VimEnter', {
   once = true,
@@ -29,6 +27,7 @@ vim.api.nvim_create_autocmd('VimEnter', {
         renderer = {
           root_folder_label = false,
           highlight_git = true,
+          highlight_opened_files = 'name',
           group_empty = true,
           indent_markers = { enable = true },
           icons = {

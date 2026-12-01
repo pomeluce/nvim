@@ -18,9 +18,6 @@ return {
   { src = 'https://github.com/nvim-lua/plenary.nvim' },
   { src = 'https://github.com/MunifTanjim/nui.nvim' },
 
-  -- theme
-  { src = 'https://github.com/RRethy/base16-nvim' },
-
   -- lsp
   { src = 'https://github.com/neovim/nvim-lspconfig' },
   { src = 'https://github.com/mfussenegger/nvim-jdtls' },

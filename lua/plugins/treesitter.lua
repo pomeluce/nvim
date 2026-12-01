@@ -76,8 +76,6 @@ vim.api.nvim_create_autocmd('BufReadPre', {
       map_textobj('ic', '@class.inner')
       map_textobj('as', '@local.scope', 'locals')
 
-      vim.cmd([[ SetHL { ['@comment'] = { fg = '#868e96', italic = true } } ]])
-
       require('treesitter-context').setup({ separator = nil, max_lines = 5, multiwindow = true, min_window_height = 15 })
     end)
   end,

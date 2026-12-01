@@ -29,6 +29,11 @@ local utils = require('utils')
 ---@class settings.File
 ---@field run_cmd table<string, string>
 
+---@class settings.Theme
+---@field filter 'default'|'machine'|'octagon'|'ristretto'|'spectrum'|'classic'|'light'|'sun'
+---@field transparent boolean
+---@field transparent_light boolean
+
 ---@class settings.Header.Tmpl
 ---@field python? string
 ---@field lua? string
@@ -56,6 +61,7 @@ local utils = require('utils')
 ---@field mason settings.Mason
 ---@field database settings.Database
 ---@field file settings.File
+---@field theme settings.Theme
 
 local tomlua = require('tomlua')
 
@@ -75,6 +81,11 @@ local defaults = {
   mason = { enable = false },
   database = { query_location = vim.fn.stdpath('data') .. '/db_ui/queries' },
   file = { run_cmd = {} },
+  theme = {
+    filter = 'ristretto',
+    transparent = true,
+    transparent_light = false,
+  },
 }
 
 local function load_toml()
