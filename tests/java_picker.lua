@@ -1,6 +1,7 @@
 package.path = './lua/?.lua;./lua/?/init.lua;' .. package.path
 vim.opt.rtp:prepend(vim.fn.getcwd())
 local options
+---@type any
 _G.Snacks = { picker = function(config) options = config end }
 local Picker = require('configs.java.picker')
 local items = { { label = 'one' }, { label = 'two' }, { label = 'three' } }
