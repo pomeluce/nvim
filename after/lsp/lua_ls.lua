@@ -8,23 +8,12 @@ return {
       if path ~= vim.fn.stdpath('config') and (vim.uv.fs_stat(path .. '/.luarc.json') or vim.uv.fs_stat(path .. '/.luarc.jsonc')) then return end
     end
 
-    local library = {
-      vim.env.VIMRUNTIME,
-      vim.fs.joinpath(vim.fn.stdpath('config'), 'types'),
-    }
-    local ok, plugins = pcall(vim.pack.get, nil, { info = false })
-    if ok and plugins then
-      for _, plugin in ipairs(plugins) do
-        if plugin.path and vim.uv.fs_stat(vim.fs.joinpath(plugin.path, 'lua')) then table.insert(library, plugin.path) end
-      end
-    end
-
     ---@diagnostic disable-next-line: param-type-mismatch
     client.config.settings.Lua = vim.tbl_deep_extend('force', client.config.settings.Lua, {
       runtime = { version = 'LuaJIT', path = { 'lua/?.lua', 'lua/?/init.lua' } },
       workspace = {
         checkThirdParty = false,
-        library = library,
+        library = { vim.env.VIMRUNTIME, vim.fs.joinpath(vim.fn.stdpath('config'), 'types') },
       },
     })
   end,
