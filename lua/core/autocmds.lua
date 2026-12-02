@@ -2,10 +2,12 @@ local function augroup(name) return vim.api.nvim_create_augroup('Lazy' .. name, 
 
 -- 自动切换输入法
 vim.api.nvim_create_autocmd('InsertLeave', {
-  group = vim.api.nvim_create_augroup('ToggelInput', { clear = true }),
+  group = vim.api.nvim_create_augroup('ToggleInput', { clear = true }),
   pattern = '*',
   callback = function()
-    if vim.api.nvim_get_mode().mode == 'n' then vim.fn.system('busctl call --user org.fcitx.Fcitx5 /rime org.fcitx.Fcitx.Rime1 SetAsciiMode b 1') end
+    if vim.api.nvim_get_mode().mode == 'n' and vim.fn.executable('busctl') == 1 then
+      vim.system({ 'busctl', 'call', '--user', 'org.fcitx.Fcitx5', '/rime', 'org.fcitx.Fcitx.Rime1', 'SetAsciiMode', 'b', '1' })
+    end
   end,
 })
 
@@ -17,20 +19,33 @@ vim.api.nvim_create_autocmd('TextYankPost', {
 })
 
 -- 用 o 换行不要延续注释
-vim.api.nvim_create_autocmd('BufEnter', {
+vim.api.nvim_create_autocmd('FileType', {
   group = vim.api.nvim_create_augroup('WrapComment', { clear = true }),
   pattern = '*',
   callback = function()
-    vim.opt.formatoptions = vim.opt.formatoptions
-      - 'o' -- O 和 o, 不要延续注释
-      + 'r' -- 回车延续注释
+    vim.opt_local.formatoptions:remove('o') -- O 和 o, 不要延续注释
+    vim.opt_local.formatoptions:append('r') -- 回车延续注释
   end,
 })
 
 -- 自动恢复上次编辑位置
-vim.api.nvim_create_autocmd({ 'BufReadPost' }, {
-  pattern = { '*' },
-  callback = function() vim.api.nvim_exec2('silent! normal! g`"zv', { output = false }) end,
+vim.api.nvim_create_autocmd('BufReadPost', {
+  group = vim.api.nvim_create_augroup('RestoreCursor', { clear = true }),
+  callback = function(args)
+    local ft = vim.bo[args.buf].filetype
+    if ft == 'gitcommit' or ft == 'gitrebase' then return end
+    local mark = vim.api.nvim_buf_get_mark(args.buf, '"')
+    local lcount = vim.api.nvim_buf_line_count(args.buf)
+    if mark[1] > 0 and mark[1] <= lcount then vim.api.nvim_exec2('silent! normal! g`"zv', { output = false }) end
+  end,
+})
+
+-- 外部文件变动时自动重载
+vim.api.nvim_create_autocmd({ 'FocusGained', 'BufEnter', 'CursorHold' }, {
+  group = vim.api.nvim_create_augroup('AutoReload', { clear = true }),
+  callback = function()
+    if vim.fn.mode() ~= 'c' and vim.bo.buftype == '' then vim.cmd('silent! checktime') end
+  end,
 })
 
 -- 大文件优化
@@ -99,11 +114,37 @@ vim.api.nvim_create_autocmd('TermOpen', {
   end,
 })
 
--- 创建文件添加文件头信息
-local header = require('configs.header')
+-- 创建文件添加文件头信息（延迟加载 configs.header）
+local header_filetypes = {
+  python = true,
+  lua = true,
+  javascript = true,
+  typescript = true,
+  javascriptreact = true,
+  typescriptreact = true,
+  java = true,
+  kotlin = true,
+  scala = true,
+  go = true,
+  csharp = true,
+  c = true,
+  cpp = true,
+  rust = true,
+  ruby = true,
+  bash = true,
+  sh = true,
+  zsh = true,
+  swift = true,
+  zig = true,
+}
 vim.api.nvim_create_autocmd('FileType', {
-  pattern = header.filetype,
-  callback = header.callback,
+  group = vim.api.nvim_create_augroup('AutoFileHeader', { clear = true }),
+  callback = function(args)
+    if not header_filetypes[args.match] then return end
+    if vim.bo[args.buf].buftype ~= '' then return end
+    local lines = vim.api.nvim_buf_get_lines(args.buf, 0, 2, false)
+    if #lines == 1 and lines[1] == '' then require('configs.header').callback(args) end
+  end,
 })
 
 -- 转换换行符

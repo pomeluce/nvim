@@ -1,6 +1,6 @@
 vim.api.nvim_create_autocmd('FileType', {
   once = true,
-  pattern = { 'c', 'cpp', 'java', 'javascript', 'javascriptreact', 'python', 'typescript', 'typescriptreact' },
+  pattern = { 'c', 'cpp', 'java', 'javascript', 'javascriptreact', 'python', 'rust', 'typescript', 'typescriptreact', 'vue' },
   callback = function()
     PackUtils.load({
       name = 'nvim-dap',

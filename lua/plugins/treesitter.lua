@@ -1,26 +1,9 @@
 -- windows 使用 gcc 而不是 msvc
 if require('utils').platform.is_win then vim.env.CC = 'gcc' end
 
--- 自动安装 treesitter 并高亮
-vim.api.nvim_create_autocmd('FileType', {
-  group = vim.api.nvim_create_augroup('AutoInstallTreesitter', { clear = true }),
-  callback = function(event)
-    local ok, nvim_treesitter = pcall(require, 'nvim-treesitter')
-    if not ok then return end
-    local parsers = require('nvim-treesitter.parsers')
-    local lang = vim.treesitter.language.get_lang(event.match)
-    if not parsers[lang] or not nvim_treesitter.install then return end
-    nvim_treesitter.install({ lang }):await(function(err)
-      if err then
-        vim.notify('Treesitter install error for ft: ' .. event.match .. ' err: ' .. err)
-        return
-      end
-      pcall(vim.treesitter.start, event.buf)
-    end)
-  end,
-})
+local function has_parser(lang) return lang ~= nil and lang ~= '' and pcall(vim.treesitter.language.inspect, lang) end
 
-vim.api.nvim_create_autocmd('BufReadPre', {
+vim.api.nvim_create_autocmd({ 'BufReadPre', 'BufNewFile' }, {
   once = true,
   callback = function()
     PackUtils.load({ name = 'nvim-treesitter', deps = { 'nvim-treesitter-context', 'nvim-treesitter-textobjects' } }, function()
@@ -57,7 +40,36 @@ vim.api.nvim_create_autocmd('BufReadPre', {
       }
 
       local ts = require('nvim-treesitter')
-      ts.install(ensure_installed)
+      local missing = {}
+      for _, lang in ipairs(ensure_installed) do
+        if not has_parser(lang) then table.insert(missing, lang) end
+      end
+      if #missing > 0 then ts.install(missing) end
+
+      -- 按需安装缺失 parser 并启动高亮
+      vim.api.nvim_create_autocmd('FileType', {
+        group = vim.api.nvim_create_augroup('AutoInstallTreesitter', { clear = true }),
+        callback = function(event)
+          if event.match == 'bigfile' or vim.bo[event.buf].buftype ~= '' then return end
+          local lang = vim.treesitter.language.get_lang(event.match)
+          if not lang then return end
+
+          if has_parser(lang) then
+            pcall(vim.treesitter.start, event.buf)
+            return
+          end
+
+          local parsers = require('nvim-treesitter.parsers')
+          if not parsers[lang] or not ts.install then return end
+          ts.install({ lang }):await(function(err)
+            if err then
+              vim.notify('Treesitter install error for ft: ' .. event.match .. ' err: ' .. err)
+              return
+            end
+            if vim.api.nvim_buf_is_valid(event.buf) then pcall(vim.treesitter.start, event.buf) end
+          end)
+        end,
+      })
 
       require('nvim-treesitter-textobjects').setup({
         select = {

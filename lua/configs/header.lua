@@ -241,12 +241,11 @@ public class {CLASS} {
 ]],
 }
 
-local function get_file_creation_time()
-  local path = vim.fn.expand('%:p')
-  if path == '' then return nil end
+local function get_file_creation_time(path)
+  if not path or path == '' then return nil end
   if vim.fn.filereadable(path) == 0 then return nil end
 
-  local stat = vim.loop.fs_stat(path)
+  local stat = vim.uv.fs_stat(path)
   if not stat then return nil end
 
   local ts = stat.birthtime or stat.ctime or stat.mtime
@@ -258,15 +257,16 @@ end
 
 ---替换模板中的占位符
 ---@param tpl string 模板字符串
----@param extra? { PACKAGE?: string, CLASS?: string, env?: table<string, string> }
+---@param extra? { filepath?: string, PACKAGE?: string, CLASS?: string, env?: table<string, string> }
 ---@return string
 local function replace_placeholders(tpl, extra)
   extra = extra or {}
   local env = extra.env or {}
-  local filename = vim.fn.fnamemodify(vim.fn.expand('%:t'), ':r')
+  local filepath = extra.filepath or vim.api.nvim_buf_get_name(0)
+  local filename = vim.fn.fnamemodify(filepath, ':t:r')
   local user = env.USER or os.getenv('USER') or os.getenv('USERNAME') or 'Your Name'
 
-  local frt = get_file_creation_time()
+  local frt = get_file_creation_time(filepath)
   local function date_for(fmt) return frt and os.date(fmt, frt) or os.date(fmt) end
 
   local today = date_for('%Y-%m-%d')
@@ -336,11 +336,11 @@ function M.callback(args)
   if not tpl then return end
 
   -- 推导 package
-  local filepath = vim.fn.expand('%:p')
+  local filepath = vim.fs.abspath(name)
   local package = M.derive_package(ft, filepath)
 
   -- 替换占位符 (header.env 提供占位符变量覆盖)
-  local rendered = replace_placeholders(tpl, { PACKAGE = package, env = header.env })
+  local rendered = replace_placeholders(tpl, { filepath = filepath, PACKAGE = package, env = header.env })
   local content = vim.split(rendered, '\n', { plain = true })
   vim.api.nvim_buf_set_lines(args.buf, 0, -1, false, content)
 end

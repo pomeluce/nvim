@@ -35,8 +35,6 @@ local modes = {
   ['Vs'] = { 'V-LINE', 'Visual' },
   ['\22'] = { 'V-BLOCK', 'Visual' },
   ['\22s'] = { 'V-BLOCK', 'Visual' },
-  ---@diagnostic disable-next-line: duplicate-index
-  [''] = { 'V-BLOCK', 'Visual' },
 
   ['i'] = { 'INSERT', 'Insert' },
   ['ic'] = { 'INSERT (completion)', 'Insert' },
@@ -53,8 +51,7 @@ local modes = {
 
   ['s'] = { 'SELECT', 'Select' },
   ['S'] = { 'S-LINE', 'Select' },
-  ---@diagnostic disable-next-line: duplicate-index
-  [''] = { 'S-BLOCK', 'Select' },
+  ['\19'] = { 'S-BLOCK', 'Select' },
   ['c'] = { 'COMMAND', 'Command' },
   ['cv'] = { 'COMMAND', 'Command' },
   ['ce'] = { 'COMMAND', 'Command' },
@@ -78,7 +75,19 @@ local mode_hl = {
   ['Command'] = 'red',
 }
 
+local function get_mode(m) return modes[m] or { m, 'Normal' } end
+
 local lsp_msg = ''
+local redraw_scheduled = false
+
+local function schedule_redrawstatus()
+  if redraw_scheduled then return end
+  redraw_scheduled = true
+  vim.defer_fn(function()
+    redraw_scheduled = false
+    vim.cmd.redrawstatus()
+  end, 50)
+end
 
 local spinners = { '', '󰪞', '󰪟', '󰪠', '󰪡', '󰪢', '󰪣', '󰪤', '󰪥', '' }
 vim.api.nvim_create_autocmd('LspProgress', {
@@ -99,7 +108,7 @@ vim.api.nvim_create_autocmd('LspProgress', {
     local loaded_count = data.message and string.match(data.message, '^(%d+/%d+)') or ''
     local str = progress .. (data.title or '') .. ' ' .. (loaded_count or '')
     lsp_msg = data.kind == 'end' and '' or str
-    vim.cmd.redrawstatus()
+    schedule_redrawstatus()
   end,
 })
 
@@ -108,24 +117,25 @@ return {
     {
       init = function(self)
         self.mode = vim.fn.mode(1)
+        self.mode_info = get_mode(self.mode)
         self.filename = vim.api.nvim_buf_get_name(0)
       end,
     },
     -- mode
     {
-      { provider = icons.mode.left, hl = function(self) return { fg = get_palette()[mode_hl[modes[self.mode][2]]] } end },
+      { provider = icons.mode.left, hl = function(self) return { fg = get_palette()[mode_hl[self.mode_info[2]]] } end },
       {
-        provider = function(self) return ' %2(' .. modes[self.mode][1] .. '%)' end,
+        provider = function(self) return ' %2(' .. self.mode_info[1] .. '%)' end,
         hl = function(self)
           local p = get_palette()
-          return { fg = p.bg, bg = p[mode_hl[modes[self.mode][2]]], bold = true }
+          return { fg = p.bg, bg = p[mode_hl[self.mode_info[2]]], bold = true }
         end,
       },
       {
         provider = icons.mode.right,
         hl = function(self)
           local p = get_palette()
-          return { fg = p[mode_hl[modes[self.mode][2]]], bg = p.dimmed4 }
+          return { fg = p[mode_hl[self.mode_info[2]]], bg = p.dimmed4 }
         end,
       },
     },
@@ -214,18 +224,29 @@ return {
     },
     -- lsp
     {
-      conditions = conditions.lsp_attached,
+      condition = conditions.lsp_attached,
       update = { 'LspAttach', 'LspDetach' },
       provider = function()
-        for _, client in pairs(vim.lsp.get_clients({ bufnr = 0 })) do
-          return (vim.o.columns > 100 and '  LSP ~ ' .. client.name .. ' ') or '   LSP '
+        local clients = vim.lsp.get_clients({ bufnr = 0 })
+        if #clients == 0 then return '' end
+        if vim.o.columns <= 100 then return '   LSP ' end
+        local primary = {}
+        local fallback = {}
+        for _, client in ipairs(clients) do
+          if client.name == 'copilot' then
+            table.insert(fallback, client.name)
+          else
+            table.insert(primary, client.name)
+          end
         end
-        return ''
+        local names = #primary > 0 and primary or fallback
+        return '  LSP ~ ' .. table.concat(names, ', ') .. ' '
       end,
       hl = function() return { fg = get_palette().green, bold = true } end,
     },
     -- 目录
     {
+      condition = function() return vim.uv.cwd() ~= nil end,
       { provider = icons.cwd, hl = function() return { fg = get_palette().red } end },
       {
         provider = '󰉋 ',
@@ -235,7 +256,6 @@ return {
         end,
       },
       {
-        conditions = vim.uv.cwd(),
         provider = function()
           local name = vim.uv.cwd()
           return name and ' ' .. (name:match('([^/\\]+)[/\\]*$') or name) .. ' '

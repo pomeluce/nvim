@@ -1,4 +1,11 @@
-local agy = require('configs.agy')
+local function get_agy()
+  local agy = require('configs.agy')
+  if not agy.is_configured() then agy.setup({
+    agy_cmd = vim.fn.exepath('agy') ~= '' and vim.fn.exepath('agy') or 'agy',
+    split_width_percentage = 0.40,
+  }) end
+  return agy
+end
 
 local commands = {
   Agy = { 'toggle', desc = 'Toggle the Antigravity terminal sidebar' },
@@ -18,18 +25,13 @@ local commands = {
 
 for name, spec in pairs(commands) do
   local action = spec[1]
-  vim.api.nvim_create_user_command(name, function(opts) agy[action](opts) end, {
+  vim.api.nvim_create_user_command(name, function(opts) get_agy()[action](opts) end, {
     nargs = spec.nargs,
     complete = spec.complete,
     range = spec.range,
     desc = spec.desc,
   })
 end
-
-agy.setup({
-  agy_cmd = vim.fn.exepath('agy') ~= '' and vim.fn.exepath('agy') or 'agy',
-  split_width_percentage = 0.40,
-})
 
 local map = vim.keymap.set
 map('n', '<leader>gc', '<cmd>Agy<cr>', { desc = 'Toggle Antigravity' })

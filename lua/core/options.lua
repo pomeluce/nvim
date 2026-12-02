@@ -116,14 +116,14 @@ opt.breakindent = true
 opt.showbreak = '↪ '
 
 -- 自动读取文件修改结果
-opt.autoread = false
+opt.autoread = true
 
 -- 持久化撤销
 opt.undofile = true
 opt.undodir = vim.fn.stdpath('cache') .. '/undodir'
 
--- vim 保存 1000 条文件记录
-opt.viminfo = "!,'10000,<50,s10,h"
+-- shada 记录限制
+opt.shada = "!,'1000,<50,s10,h"
 
 -- 设置命令行高度
 opt.cmdheight = 0
@@ -147,9 +147,6 @@ opt.relativenumber = true
 -- 行号使用 2 列
 opt.numberwidth = 2
 
--- 高亮当前行
-opt.cul = true
-
 -- 独立配置加载
 opt.exrc = true
 
@@ -166,4 +163,4 @@ opt.winborder = 'rounded'
 opt.fillchars = [[fold: ,stlnc:·,eob: ,foldsep:=,foldopen:,foldclose:]]
 -- 折叠缓存目录
 opt.viewdir = vim.fn.stdpath('cache') .. '/viewdir'
-opt.viewoptions:append('folds')
+opt.viewoptions = { 'folds', 'cursor' }

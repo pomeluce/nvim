@@ -1,4 +1,11 @@
-local codex = require('configs.codex')
+local function get_codex()
+  local codex = require('configs.codex')
+  if not codex.is_configured() then codex.setup({
+    codex_cmd = vim.fn.exepath('codex') ~= '' and vim.fn.exepath('codex') or 'codex',
+    split_width_percentage = 0.40,
+  }) end
+  return codex
+end
 
 local commands = {
   Codex = { 'toggle', desc = 'Toggle the Codex terminal sidebar' },
@@ -16,18 +23,13 @@ local commands = {
 
 for name, spec in pairs(commands) do
   local action = spec[1]
-  vim.api.nvim_create_user_command(name, function(opts) codex[action](opts) end, {
+  vim.api.nvim_create_user_command(name, function(opts) get_codex()[action](opts) end, {
     nargs = spec.nargs,
     complete = spec.complete,
     range = spec.range,
     desc = spec.desc,
   })
 end
-
-codex.setup({
-  codex_cmd = vim.fn.exepath('codex') ~= '' and vim.fn.exepath('codex') or 'codex',
-  split_width_percentage = 0.40,
-})
 
 local map = vim.keymap.set
 map('n', '<leader>xc', '<cmd>Codex<cr>', { desc = 'Toggle Codex' })

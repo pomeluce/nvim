@@ -1,5 +1,5 @@
 local map = vim.keymap.set
-vim.api.nvim_create_autocmd('VimEnter', {
+vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
   once = true,
   callback = function()
     PackUtils.load({ name = 'nvim-ufo', deps = { 'promise-async' } }, function()

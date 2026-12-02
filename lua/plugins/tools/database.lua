@@ -104,24 +104,23 @@ vim.g.db_ui_table_helpers = {
 vim.g.db_ui_auto_execute_table_helpers = 1
 vim.g.db_ui_disable_mappings_sql = 1
 
-local function load_dadbod()
-  local loaded = PackUtils.load({
-    name = 'vim-dadbod-ui',
-    deps = { 'vim-dadbod', 'vim-dadbod-completion' },
-  })
-  return loaded
-end
+local cmds = { 'DBUI', 'DBUIToggle', 'DBUIAddConnection', 'DBUIFindBuffer', 'DB' }
+local plugin_spec = {
+  id = 'vim-dadbod-ui',
+  name = 'vim-dadbod-ui',
+  deps = { 'vim-dadbod', 'vim-dadbod-completion' },
+}
 
-vim.api.nvim_create_autocmd('VimEnter', {
-  once = true,
-  callback = load_dadbod,
-})
+local function load_dadbod() return PackUtils.load(plugin_spec) end
+
+PackUtils.on_cmd(cmds, plugin_spec)
 
 vim.api.nvim_create_autocmd('FileType', {
   pattern = { 'mysql', 'plsql', 'redis', 'sql' },
-  callback = function()
-    vim.keymap.set({ 'n', 'v' }, '<C-CR>', '<Plug>(DBUI_ExecuteQuery)', { buffer = true })
-    vim.keymap.set({ 'n', 'v' }, '<M-CR>', '<Plug>(DBUI_ExecuteQuery)', { buffer = true })
+  callback = function(ev)
+    load_dadbod()
+    vim.keymap.set({ 'n', 'v' }, '<C-CR>', '<Plug>(DBUI_ExecuteQuery)', { buffer = ev.buf })
+    vim.keymap.set({ 'n', 'v' }, '<M-CR>', '<Plug>(DBUI_ExecuteQuery)', { buffer = ev.buf })
   end,
 })
 

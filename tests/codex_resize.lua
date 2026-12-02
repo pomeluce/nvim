@@ -11,7 +11,8 @@ vim.cmd.CodexFocus()
 local sidebar = vim.api.nvim_get_current_win()
 local buffer = vim.api.nvim_get_current_buf()
 assert(vim.wait(1000, function() return #table.concat(vim.api.nvim_buf_get_lines(buffer, 0, -1, false), '') >= 40 end), 'Codex fixture did not start')
-assert(vim.wo[sidebar].winbar == "%#Title#%{get(b:, 'codex_instance', 1)}:  Codex CLI%*", 'Codex terminal winbar title must stay consistent')
+local winbar_text = vim.api.nvim_eval_statusline(vim.wo[sidebar].winbar, { winid = sidebar, use_winbar = true }).str
+assert(winbar_text == '1:  Codex CLI', 'Codex terminal winbar title must stay consistent, got: ' .. tostring(winbar_text))
 assert(vim.b[buffer].codex_instance == 1, 'Codex terminal instance id must start at one')
 
 vim.cmd.stopinsert()
