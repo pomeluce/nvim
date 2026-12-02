@@ -39,6 +39,13 @@ function M.load(filter)
   pcall(function() require('heirline').reset_highlights() end)
   vim.cmd.redrawstatus()
   vim.cmd.redrawtabline()
+
+  pcall(function()
+    if require('nvim-tree.view').is_visible() then
+      local explorer = require('nvim-tree.core').get_explorer()
+      if explorer then explorer.renderer:draw() end
+    end
+  end)
 end
 
 function M.apply_plugins()
