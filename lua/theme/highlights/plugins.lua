@@ -156,7 +156,7 @@ function M.apply(p, opts)
     NvimTreeFolderArrowOpen = { fg = p.dimmed3 },
     NvimTreeFolderArrowClosed = { fg = p.dimmed3 },
     NvimTreeIndentMarker = { fg = p.dimmed4 },
-    NvimTreeOpenedFile = { fg = p.text, bold = true },
+    NvimTreeOpenedFile = { fg = p.accent },
     NvimTreeOpenedHL = { link = 'NvimTreeOpenedFile' },
     NvimTreeExecFile = { fg = p.dimmed2 },
     NvimTreeSpecialFile = { fg = p.dimmed2 },
