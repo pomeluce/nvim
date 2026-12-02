@@ -9,10 +9,10 @@ Usage:
     timeout = 500,
     step = 10,
     mappings = {
-      ['s.'] = { axis = 'width', sign = 1, primary = '.' },
-      ['s,'] = { axis = 'width', sign = -1, primary = ',' },
-      ['sj'] = { axis = 'height', sign = 1, primary = 'j' },
-      ['sk'] = { axis = 'height', sign = -1, primary = 'k' },
+      ['<leader>w.'] = { axis = 'width', sign = 1, primary = '.' },
+      ['<leader>w,'] = { axis = 'width', sign = -1, primary = ',' },
+      ['<leader>wj'] = { axis = 'height', sign = 1, primary = 'j' },
+      ['<leader>wk'] = { axis = 'height', sign = -1, primary = 'k' },
     },
   })
 
@@ -48,10 +48,10 @@ local defaults = {
   --   * the key that continues the initial direction inside submode
   --   * the other key does the reverse
   mappings = {
-    ['s.'] = { axis = 'width', sign = 1, primary = '.' },
-    ['s,'] = { axis = 'width', sign = -1, primary = ',' },
-    ['sj'] = { axis = 'height', sign = 1, primary = 'j' },
-    ['sk'] = { axis = 'height', sign = -1, primary = 'k' },
+    ['<leader>w.'] = { axis = 'width', sign = 1, primary = '.' },
+    ['<leader>w,'] = { axis = 'width', sign = -1, primary = ',' },
+    ['<leader>wj'] = { axis = 'height', sign = 1, primary = 'j' },
+    ['<leader>wk'] = { axis = 'height', sign = -1, primary = 'k' },
   },
 
   -- Keys that are valid while submode is active.
@@ -172,9 +172,13 @@ end
 
 function M.cleanup() cleanup() end
 
+local resize_ns = vim.api.nvim_create_namespace('ResizeSubmode')
+
 function M.enter(spec)
   local cfg = normalize_spec(spec)
   if not cfg then return end
+
+  if state.active then cleanup() end
 
   state.active = true
   state.buf = vim.api.nvim_get_current_buf()
@@ -207,7 +211,7 @@ function M.setup(opts)
 
     local allowed = build_allowed_keyset(state.axis, state.cfg)
     if #key == 1 and not allowed[key] then vim.schedule(cleanup) end
-  end)
+  end, resize_ns)
 end
 
 return M

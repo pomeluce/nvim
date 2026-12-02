@@ -1,4 +1,4 @@
-local uv = vim.loop
+local uv = vim.uv
 
 local function realpath(p)
   if not p or p == '' then return nil end
@@ -7,16 +7,11 @@ local function realpath(p)
   return nil
 end
 
--- 先尝试直接解析可执行
-local exe = vim.fn.exepath('vue-language-server')
-local exe_real = realpath(exe) or realpath(vim.fn.system('which vue-language-server 2>/dev/null'):gsub('\n', ''))
-
+local exe_real = realpath(vim.fn.exepath('vue-language-server'))
 local candidates = {}
 
 if exe_real and exe_real ~= '' then
-  -- exe_real 通常是 /nix/store/<hash>-vue-language-server-<ver>/bin/vue-language-server
-  local store_root = vim.fn.fnamemodify(exe_real, ':h:h') -- go up two levels -> /nix/store/xxxx-...
-  -- 常见 Nix 布局下放置代码的位置
+  local store_root = vim.fn.fnamemodify(exe_real, ':h:h')
   table.insert(candidates, store_root .. '/lib/language-tools')
   table.insert(candidates, store_root .. '/lib/language-tools/packages/language-server')
   table.insert(candidates, store_root .. '/lib/language-tools/node_modules/@vue/language-server')
@@ -26,15 +21,8 @@ end
 -- Mason 安装方式
 table.insert(candidates, vim.fn.stdpath('data') .. '/mason/packages/vue-language-server/node_modules/@vue/language-server')
 
-local function exists(path)
-  if not path or path == '' then return false end
-  return uv.fs_stat(path) ~= nil
-end
-
-local function has_package_json(path)
-  if not exists(path) then return false end
-  return uv.fs_stat(path .. '/package.json') ~= nil
-end
+local function exists(path) return path and path ~= '' and uv.fs_stat(path) ~= nil end
+local function has_package_json(path) return exists(path) and uv.fs_stat(path .. '/package.json') ~= nil end
 
 local typescript_plugin_path = nil
 for _, p in ipairs(candidates) do
@@ -44,8 +32,6 @@ for _, p in ipairs(candidates) do
   end
 end
 
--- 退回策略: 如果没有找到包含 package.json 的 candidate
--- 直接取第一个存在的 candidate(避免出现二重 node_modules 路径)
 if not typescript_plugin_path then
   for _, p in ipairs(candidates) do
     if exists(p) then
@@ -55,17 +41,14 @@ if not typescript_plugin_path then
   end
 end
 
-if not typescript_plugin_path then
-  -- 最后回退: 使用 exe_real 的 store 根并提醒
-  local fallback = exe_real and (vim.fn.fnamemodify(exe_real, ':h:h') .. '/lib/language-tools') or ''
-  typescript_plugin_path = fallback
-  vim.notify('vue-language-server plugin path auto-detect failed; using fallback: ' .. tostring(fallback), vim.log.levels.WARN)
-end
+local plugins = {}
+if typescript_plugin_path then plugins = { { name = '@vue/typescript-plugin', location = typescript_plugin_path, languages = { 'vue' }, configNamespace = 'typescript' } } end
 
 ---@type vim.lsp.Config
 return require('utils').lsp.config_merge('ts_ls', {
   filetypes = { 'javascript', 'javascriptreact', 'typescript', 'typescriptreact', 'vue' },
-  init_options = {
-    plugins = { { name = '@vue/typescript-plugin', location = typescript_plugin_path, languages = { 'vue' }, configNamespace = 'typescript' } },
-  },
+  init_options = { plugins = plugins },
+  on_init = function()
+    if not typescript_plugin_path then vim.notify_once('vue-language-server plugin path not found; Vue TypeScript plugin disabled', vim.log.levels.WARN) end
+  end,
 })

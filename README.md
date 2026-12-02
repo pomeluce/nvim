@@ -104,7 +104,6 @@ nvim
       # === 基础工具 ===
       bat curl fd fzf ripgrep tree-sitter unzip wl-clipboard
       luajitPackages.jsregexp
-      python314Packages.pynvim
 
       # === 插件外部依赖 ===
       translate-shell      # translate.nvim
@@ -145,7 +144,6 @@ nvim
       cbfmt                 # Markdown code block
       dockerfmt
       google-java-format    # Java
-      kulala-fmt            # HTTP
       libxml2               # XML (xmllint)
       nixfmt
       nufmt                 # Nushell
@@ -217,9 +215,10 @@ luarocks --lua-version=5.1 --tree="$REST_NVIM_ROCKS" install xml2lua 1.6-2
 以下 LSP 服务器在 `mason.enable = true` 时自动安装：
 
 ```
-basedpyright, bashls, clangd, cmake, cssls, emmet_language_server,
-html, jsonls, kotlin_language_server, lua_ls, marksman, nil_ls,
-rust_analyzer, tailwindcss, taplo, ts_ls, vue_ls
+bashls, clangd, cmake, cssls, docker_language_server,
+emmet_language_server, html, jsonls, kotlin_language_server, lemminx,
+lua_ls, marksman, nixd, rust_analyzer, tailwindcss, taplo, ts_ls, ty,
+vue_ls
 ```
 
 DAP 和 Formatter 也通过 Mason 的 `automatic_installation = true` 自动管理。
@@ -498,13 +497,14 @@ SQLFluff 可以用 PostgreSQL dialect 解析 `DO $$ ... $$`，但会把 dollar-q
 ```lua
 return {
   { src = 'https://github.com/nvim-lua/plenary.nvim' },
-  { src = 'https://github.com/saghen/blink.cmp', version = 'v1.*' },
+  { src = 'https://github.com/saghen/blink.cmp', version = vim.version.range('v1.*') },
+  { src = 'https://github.com/neovim/nvim-lspconfig', eager = true },
   { src = 'https://github.com/mason-org/mason.nvim', enabled = require('settings').mason.enable },
-  { src = 'https://github.com/...', enabled = function() return vim.fn.executable('git') == 1 end },
+  { src = 'https://github.com/...', build = 'make', enabled = function() return vim.fn.executable('git') == 1 end },
 }
 ```
 
-`version` 支持 semver range（`v1.*`）或 git 分支名（`main`）。`enabled` 支持 `boolean` 或 `function → boolean`。
+`version` 支持 semver range（`v1.*`）或 git 分支名（`main`）。`enabled` 支持 `boolean` 或 `function → boolean`。`eager = true` 表示启动时立即加入 `runtimepath`，其余插件默认按需懒加载。`build` 指定安装/更新后通过 `PackChanged` 自动执行的构建命令。
 
 `setup.lua` 通过 `require('specs')` 在启动时读取清单；清单加载失败会直接报错。新增需要配置的插件时，同时在 `lua/plugins/` 添加加载与配置。
 
@@ -531,10 +531,11 @@ end)
 
 ### 命令
 
-| 命令                    | 说明                   |
-| ----------------------- | ---------------------- |
-| `:PkUpdate [plugin...]` | 更新插件，`!` 跳过确认 |
-| `:PkStatus [plugin...]` | 查看版本状态（离线）   |
+| 命令                    | 说明                                       |
+| ----------------------- | ------------------------------------------ |
+| `:PkUpdate [plugin...]` | 更新插件，`!` 跳过确认                     |
+| `:PkStatus [plugin...]` | 查看版本状态（离线）                       |
+| `:PkSync [plugin...]`   | 同步插件到 `nvim-pack-lock.json` 锁定版本  |
 
 ### 控制层级
 
@@ -559,16 +560,18 @@ end)
 
 ### 窗口管理
 
-| 快捷键        | 功能                |
-| ------------- | ------------------- |
-| `sv`          | 水平分屏            |
-| `sp`          | 垂直分屏            |
-| `sc`          | 关闭当前窗口        |
-| `so`          | 关闭其他窗口        |
-| `s=`          | 窗口等宽            |
-| `<c-h/j/k/l>` | 窗口跳转            |
-| `<c-m-j/k>`   | 当前行上/下移动     |
-| `<m-h/j/k/l>` | Insert 模式光标移动 |
+| 快捷键         | 功能                |
+| -------------- | ------------------- |
+| `<leader>wv`   | 垂直分屏            |
+| `<leader>wp`   | 水平分屏            |
+| `<leader>wc`   | 关闭当前窗口        |
+| `<leader>wo`   | 关闭其他窗口        |
+| `<leader>w=`   | 窗口等宽            |
+| `<leader>w./,` | 调整窗口宽度子模式  |
+| `<leader>wj/k` | 调整窗口高度子模式  |
+| `<c-h/j/k/l>`  | 窗口跳转            |
+| `<c-m-j/k>`    | 当前行上/下移动     |
+| `<m-h/j/k/l>`  | Insert 模式光标移动 |
 
 ### Buffer
 
@@ -601,7 +604,6 @@ end)
 | 快捷键       | 功能                              |
 | ------------ | --------------------------------- |
 | `<c-t>`      | 打开、聚焦终端或等待一次 tab 操作 |
-| `<c-o>`      | 打开或隐藏独立的 Codex Agent 终端 |
 | `<leader>rf` | 运行当前文件                      |
 
 浮动终端支持多 tab，并使用类似 tmux 的一次性前导键，避免占用 shell 和终端模拟器常用的 `Alt` 组合键：终端隐藏时按 `<C-t>` 直接打开；终端可见但未聚焦时按 `<C-t>` 会先聚焦；已聚焦时按 `<C-t>` 后再输入一个操作键。操作执行后立即结束，不需要额外按 `<Esc>` 退出，也不会安装临时的全局单键映射。
@@ -619,16 +621,14 @@ end)
 | `q` / `<C-t>`  | 隐藏整个浮动终端组  |
 | `<Esc>`        | 取消本次操作        |
 
-Codex Agent 使用独立于 `<C-t>` tab 组的单实例浮动终端，尺寸与普通浮动终端一致，默认执行 `codex resume`。再次按 `<C-o>` 只会隐藏或恢复现有窗口，不会重启正在运行的 Agent；Codex 进程退出后，窗口和 terminal buffer 会自动销毁。Codex 窗口内的 `<C-t>` 会直接发送给 Codex CLI，不会触发普通浮动终端。也可以使用 `:CodexResume` 打开或隐藏该窗口。
-
-使用前需确保 `codex` 可执行文件位于 `$PATH`。如果 `<C-o>` 已被其他显式映射占用，配置会依次尝试 `<leader>ao` 和 `<leader>co`，并通过通知显示最终使用的快捷键。默认使用 `<C-o>` 时会覆盖 Neovim 原生的 jump list 后退操作。
+> Codex 与 Antigravity 侧栏的独立快捷键及使用说明请见下方 **Codex & Antigravity 侧栏** 章节；在 Agent 侧栏窗口内按下 `<C-t>` 会直接转发给对应 CLI，不会触发普通浮动终端。
 
 ### Git
 
-| 快捷键       | 功能            |
-| ------------ | --------------- |
-| `<leader>gb` | 切换 blame 显示 |
-| `<leader>gB` | 当前行 blame    |
+| 快捷键 | 功能            |
+| ------ | --------------- |
+| `\g`   | 切换 blame 显示 |
+| `C`    | 当前行 blame    |
 
 ### 编辑
 
@@ -749,6 +749,22 @@ Java 配置的开发验证命令：`nvim --headless -u NONE -l tests/run_java.lu
 | `<leader>aa` | 接受 diff       |
 | `<leader>ad` | 拒绝 diff       |
 
+### Codex & Antigravity 侧栏
+
+| 快捷键（Codex / Agy）       | 功能                    |
+| --------------------------- | ----------------------- |
+| `<leader>xc` / `<leader>gc` | 打开/隐藏侧栏           |
+| `<leader>xf` / `<leader>gf` | 聚焦侧栏                |
+| `<leader>xr` / `<leader>gr` | 恢复会话                |
+| `<leader>xC` / `<leader>gC` | 继续最近会话            |
+| `<leader>xq` / `<leader>gq` | 关闭侧栏                |
+| `<leader>xb` / `<leader>gb` | 发送当前文件引用        |
+| `<leader>xs` / `<leader>gs` | 发送选区 / 文件树条目   |
+| `<leader>xi` / `<leader>gi` | 中断当前轮次            |
+| `<leader>xd` / `<leader>gd` | 打开 diff               |
+| — / `<leader>gm`            | 选择 Antigravity 模型   |
+| — / `<leader>gk`            | Fork Antigravity 会话   |
+
 ### HTTP (rest.nvim)
 
 以下请求与环境快捷键仅在 `.http` / `.rest` buffer 生效，响应默认使用水平分屏。
@@ -758,29 +774,30 @@ Java 配置的开发验证命令：`nvim --headless -u NONE -l tests/run_java.lu
 | `<c-cr>`     | 发送光标所在的单个请求       |
 | `<leader>Rs` | 发送光标所在的单个请求       |
 | `<leader>Re` | 选择当前 buffer 的环境文件   |
-| `<tab>`     | 响应窗口：切换到下一个面板   |
-| `<s-tab>`   | 响应窗口：切换到上一个面板   |
-| `q`         | 响应窗口：关闭面板           |
+| `<tab>`      | 响应窗口：切换到下一个面板   |
+| `<s-tab>`    | 响应窗口：切换到上一个面板   |
+| `q`          | 响应窗口：关闭面板           |
 
 也可用 `:Rest run 请求名` 执行命名请求，或 `:Rest last` 重跑上次请求。`:checkhealth rest-nvim` 可检查依赖；首次使用需等待 HTTP parser 安装完成。
 
-迁移限制：rest.nvim 没有内置整文件批量执行、WebSocket、scratchpad 或 Kulala LSP 的对应能力，因此移除了 `<leader>Ra`、`<leader>Rb`。环境推荐使用 `.env` 文件；手动 `:Rest env set 路径.json` 仅能读取顶层标量，不能直接复用包含嵌套环境对象的 `http-client.env.json`。内置脚本执行器仅支持 Lua，需在脚本前标记 `# @lang=lua`；JavaScript 脚本需转换。HTTP 格式化仍由独立的 `kulala-fmt` 提供。
+迁移限制：rest.nvim 没有内置整文件批量执行、WebSocket、scratchpad 或 Kulala LSP 的对应能力，因此移除了 `<leader>Ra`、`<leader>Rb`。环境推荐使用 `.env` 文件；手动 `:Rest env set 路径.json` 仅能读取顶层标量，不能直接复用包含嵌套环境对象的 `http-client.env.json`。内置脚本执行器仅支持 Lua，需在脚本前标记 `# @lang=lua`；JavaScript 脚本需转换。
 
 ### 翻译
 
 | 快捷键       | 模式 | 功能       |
 | ------------ | ---- | ---------- |
-| `<leader>tt` | N/V  | 浮动翻译   |
+| `<leader>ts` | N/V  | 浮动翻译   |
 | `<leader>tr` | N/V  | 翻译并替换 |
 
 ### 其他工具
 
 | 快捷键       | 功能                          |
 | ------------ | ----------------------------- |
-| `<leader>ip` | 图片粘贴（剪贴板 → Markdown） |
-| `<leader>ve` | Python venv 选择              |
-| `<leader>nf` | 新建文件                      |
-| `<leader>pf` | 项目搜索                      |
-| `<leader>ph` | 项目历史                      |
-| `<leader>pp` | 加载项目 session              |
-| `<leader>co` | URL 打开                      |
+| `<leader>P`  | 图片粘贴（剪贴板 → Markdown） |
+| `<leader>fv` | Python venv 选择              |
+| `<leader>sl` | 加载最近项目 session          |
+| `<leader>sp` | 项目搜索                      |
+| `<leader>sh` | 项目历史                      |
+| `T`          | 切换 NvimTree 文件树          |
+| `<BS>`       | 打开 mini.files               |
+| `gx`         | Markdown URL 打开             |

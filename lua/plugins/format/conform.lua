@@ -33,7 +33,6 @@ vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
           css = { 'prettierd' },
           dockerfile = { 'dockerfmt' },
           html = { 'prettierd' },
-          http = { 'kulala-fmt' },
           java = spotless.by_ft.java,
           javascript = { 'prettierd' },
           javascriptreact = { 'prettierd' },
@@ -138,8 +137,13 @@ vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
         vim.b.disable_autoformat = false
         vim.g.disable_autoformat = false
       end, { desc = 'Re-enable autoformat-on-save' })
+      vim.keymap.set('n', '<leader>fm', '<cmd>Format<cr>', { desc = 'Format current buffer' })
+
       vim.api.nvim_create_autocmd('BufWritePre', {
         callback = function(args)
+          if vim.g.disable_autoformat or vim.b[args.buf].disable_autoformat or vim.b[args.buf].format_in_progress then return end
+          if vim.bo[args.buf].buftype ~= '' or not vim.bo[args.buf].modifiable or vim.bo[args.buf].filetype == 'bigfile' then return end
+
           local formatters = conform.list_formatters_for_buffer(args.buf)
           local real_formatter = false
           for _, f in ipairs(formatters) do

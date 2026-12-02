@@ -1,4 +1,4 @@
-vim.api.nvim_create_autocmd('VimEnter', {
+vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
   once = true,
   callback = function()
     PackUtils.load({ name = 'ts-comments.nvim' }, function()

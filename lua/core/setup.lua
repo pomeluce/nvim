@@ -66,10 +66,32 @@ end, {
 -- 插件管理引擎(PackUtils)(暴露给全局, 供 plugins/*.lua 调用)
 -- ==============================================================
 _G.PackUtils = {
+  _in_init = true, -- init.lua 执行期使用 packadd! 避免重复 source plugin/
   is_building = {}, -- 记录各插件的构建状态, 防止重复构建
   is_initialized = {}, -- 记录具体的配置代码块是否已执行
   plugin_loaded = {}, -- 记录插件是否已挂载(避免重复 packadd)
 }
+
+local build_cmds = {}
+local eager_specs = {}
+local cmd_stubs = {}
+
+local function clear_cmd_stubs(name)
+  local cmds = cmd_stubs[name]
+  if not cmds then return end
+  cmd_stubs[name] = nil
+  for _, cmd_name in ipairs(cmds) do
+    pcall(vim.api.nvim_del_user_command, cmd_name)
+  end
+end
+
+local function packadd(name)
+  if PackUtils._in_init then
+    vim.cmd.packadd({ name, bang = true })
+  else
+    vim.cmd.packadd(name)
+  end
+end
 
 -- [解析插件名]
 function PackUtils.get_name(spec)
@@ -104,6 +126,8 @@ end
 -- [动态路径] 获取插件根目录
 function PackUtils.get_root(name)
   name = PackUtils.get_name(name)
+  local ok, info = pcall(vim.pack.get, { name }, { info = false })
+  if ok and info and info[1] and info[1].path and vim.fn.isdirectory(info[1].path) == 1 then return info[1].path end
   local paths = vim.api.nvim_get_runtime_file('pack/*/*/' .. name, true)
   if #paths > 0 then return paths[1] end
   local glob = vim.fn.globpath(vim.o.packpath, 'pack/*/*/' .. name, false, true)
@@ -136,7 +160,7 @@ function PackUtils.run_build(name, build_cmd)
     vim.schedule(function()
       vim.notify('⚙️ Running ' .. name .. ' setup command...', vim.log.levels.INFO)
       -- 确保插件在当前实例已经被加载
-      pcall(function() vim.cmd.packadd(name) end)
+      pcall(packadd, name)
       -- 保护执行, 防止命令错误导致编辑器崩溃
       local ok, err = pcall(function() vim.cmd(vim_cmd_str) end)
       PackUtils.is_building[name] = false
@@ -171,22 +195,6 @@ function PackUtils.run_build(name, build_cmd)
   end
 end
 
--- [监听器] 注册安装/更新监听
-function PackUtils.setup_listener(name, build_cmd)
-  name = PackUtils.get_name(name)
-  if not build_cmd then return end
-  vim.api.nvim_create_autocmd('PackChanged', {
-    pattern = '*',
-    callback = function(ev)
-      if ev.data.spec.name == name and (ev.data.kind == 'update' or ev.data.kind == 'install') then
-        local stamp = ev.data.path .. '/.build_done'
-        os.remove(stamp) -- 自动删除.build_done文件触发构建
-        PackUtils.run_build(name, build_cmd)
-      end
-    end,
-  })
-end
-
 -- [健康检查] 如果没标记且有构建命令, 则触发构建
 function PackUtils.check_health(name, build_cmd)
   name = PackUtils.get_name(name)
@@ -210,6 +218,7 @@ end
 
 -- 全方位防崩加载引擎
 ---@class PackUtils.PluginSpec
+---@field id? string 可选唯一标识
 ---@field name string 插件名或 src URL
 ---@field enabled? boolean|fun():boolean 是否启用 (默认 true)
 ---@field loaded? boolean|fun():boolean 是否执行 config_fn (默认 true)
@@ -219,14 +228,15 @@ end
 ---@param config_fn? function 可选配置函数
 ---@return boolean loaded 插件是否已经完成本次加载配置
 function PackUtils.load(P, config_fn)
-  -- 生成如 "@/home/.../lua/plugins/theme.lua:24" 这样绝对唯一的 call_id
-  local info = debug.getinfo(2, 'Sl')
-  local call_id = (info.source or 'unknown') .. ':' .. (info.currentline or 0)
-
-  -- 精准拦截: 如果[这一行代码]已经执行过, 直接跳过
-  if PackUtils.is_initialized[call_id] then return true end
-
   P.name = PackUtils.get_name(P.name)
+  P.build_cmd = P.build_cmd or build_cmds[P.name]
+
+  -- 生成唯一 call_id, 包含插件名避免包装函数内多插件共用同一行号碰撞
+  local info = debug.getinfo(2, 'Sl')
+  local call_id = P.id or (P.name .. '@' .. (info.source or 'unknown') .. ':' .. (info.currentline or 0))
+
+  -- 精准拦截: 如果该插件在这处调用已经执行过, 直接跳过
+  if PackUtils.is_initialized[call_id] then return true end
 
   -- specs 中 enabled = false 的插件, 完全跳过
   if PackUtils.disabled_specs and PackUtils.disabled_specs[P.name] then
@@ -255,15 +265,16 @@ function PackUtils.load(P, config_fn)
 
   -- 插件级操作: 整个生命周期只需做一次的动作 (检查编译和挂载)
   if not PackUtils.plugin_loaded[P.name] then
+    clear_cmd_stubs(P.name)
     PackUtils.check_health(P.name, P.build_cmd)
 
     if P.deps then
       for _, dep in ipairs(P.deps) do
-        local dep_ok = pcall(function() vim.cmd.packadd(dep) end)
+        local dep_ok = pcall(packadd, dep)
         if not dep_ok then vim.notify('Warning: ' .. P.name .. ' dependency [' .. dep .. '] missing', vim.log.levels.WARN) end
       end
     end
-    local plugin_ok, plugin_err = pcall(function() vim.cmd.packadd(P.name) end)
+    local plugin_ok, plugin_err = pcall(packadd, P.name)
     if not plugin_ok then
       vim.notify('Plugin load failed: ' .. P.name .. '\n' .. tostring(plugin_err), vim.log.levels.ERROR)
       return false
@@ -290,27 +301,98 @@ function PackUtils.load(P, config_fn)
   return true
 end
 
+-- [按命令懒加载] 注册占位命令, 首次执行时加载插件并重放命令
+---@param cmds string|string[]
+---@param spec PackUtils.PluginSpec
+---@param config_fn? function
+function PackUtils.on_cmd(cmds, spec, config_fn)
+  local cmd_list = type(cmds) == 'table' and cmds or { cmds }
+  local plugin_name = PackUtils.get_name(spec.name)
+  local existing = cmd_stubs[plugin_name]
+  if existing then
+    vim.list_extend(existing, cmd_list)
+  else
+    cmd_stubs[plugin_name] = vim.deepcopy(cmd_list)
+  end
+
+  local function dispatch(cmd_name, opts)
+    clear_cmd_stubs(plugin_name)
+    if not PackUtils.load(spec, config_fn) then return end
+    local prefix = opts.range == 2 and (opts.line1 .. ',' .. opts.line2) or (opts.range == 1 and tostring(opts.line1) or '')
+    local bang = opts.bang and '!' or ''
+    local args = opts.args ~= '' and (' ' .. opts.args) or ''
+    vim.cmd(prefix .. cmd_name .. bang .. args)
+  end
+
+  for _, name in ipairs(cmd_list) do
+    vim.api.nvim_create_user_command(name, function(opts) dispatch(name, opts) end, {
+      nargs = '*',
+      range = true,
+      bang = true,
+    })
+  end
+end
+
+-- [按 FileType 懒加载] 首次进入对应 FileType 时加载插件
+---@param filetypes string|string[]
+---@param spec PackUtils.PluginSpec
+---@param config_fn? function
+function PackUtils.on_ft(filetypes, spec, config_fn)
+  vim.api.nvim_create_autocmd('FileType', {
+    pattern = filetypes,
+    once = true,
+    callback = function() PackUtils.load(spec, config_fn) end,
+  })
+end
+
 -- ==============================================================
 -- 执行启动流程
 -- ==============================================================
 
 -- 过滤出启用的插件(enabled 支持 boolean | function → boolean)
 local active_specs = {}
+local pack_specs = {}
 PackUtils.disabled_specs = {}
 for _, spec in ipairs(specs) do
+  local name = PackUtils.get_name(spec)
   if resolve_flag(spec.enabled) then
     table.insert(active_specs, spec)
+    table.insert(pack_specs, { src = spec.src, name = spec.name, version = spec.version })
+    if spec.build then build_cmds[name] = spec.build end
+    if spec.eager then eager_specs[name] = true end
   else
-    PackUtils.disabled_specs[PackUtils.get_name(spec)] = true
+    PackUtils.disabled_specs[name] = true
   end
 end
 
 -- 同步清理孤儿插件(仅保护 enabled 的插件)
 PackUtils.sync(active_specs)
 
--- 正式下载/注册插件(仅启用的)
+-- 注册统一构建监听(必须在 vim.pack.add 之前)
+vim.api.nvim_create_autocmd('PackChanged', {
+  group = vim.api.nvim_create_augroup('PackUtilsBuild', { clear = true }),
+  callback = function(ev)
+    local name = ev.data and ev.data.spec and ev.data.spec.name
+    local kind = ev.data and ev.data.kind
+    local cmd = name and build_cmds[name]
+    if cmd and (kind == 'install' or kind == 'update') then
+      os.remove(ev.data.path .. '/.build_done')
+      PackUtils.run_build(name, cmd)
+    end
+  end,
+})
+
+-- 正式下载/注册插件(仅启用的; 非 eager 插件延后按需 packadd)
 -- add 对新插件已优先用 lock 文件 rev; 若 lock 无记录才回退到 version spec 匹配最新 tag
-vim.pack.add(active_specs, { confirm = false })
+vim.pack.add(pack_specs, {
+  confirm = false,
+  load = function(plug)
+    if eager_specs[plug.spec.name] then
+      vim.cmd.packadd({ plug.spec.name, bang = true })
+      PackUtils.plugin_loaded[plug.spec.name] = true
+    end
+  end,
+})
 
 -- 递归加载 plugins/ 下所有 Lua 文件(含子目录 init.lua)
 local function load_plugin_dir(dir, prefix)
@@ -339,3 +421,4 @@ end
 local config_path = vim.fn.stdpath('config') .. '/lua/plugins'
 if vim.fn.isdirectory(config_path) == 1 then load_plugin_dir(config_path, 'plugins') end
 require('core.startup').resolve()
+PackUtils._in_init = false

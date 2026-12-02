@@ -4,7 +4,6 @@ vim.g.switch_custom_definitions = {
   { 'height', 'width' },
 }
 
-vim.api.nvim_create_autocmd('VimEnter', {
-  once = true,
-  callback = function() PackUtils.load({ name = 'switch.vim' }) end,
-})
+PackUtils.on_cmd({ 'Switch' }, { name = 'switch.vim' })
+
+vim.keymap.set('n', '`', '<cmd>Switch<cr>', { desc = 'Switch segments of text with predefined replacements' })

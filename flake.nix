@@ -27,6 +27,71 @@
       fenix,
       ...
     }:
+    let
+      mkToolPackages =
+        pkgs: system: with pkgs; [
+          # Core tools
+          bat
+          curl
+          fd
+          fzf
+          ripgrep
+          tree-sitter
+          unzip
+          wl-clipboard
+          luajitPackages.luarocks
+          luajitPackages.jsregexp
+          luajitPackages.tomlua
+          translate-shell
+          imagemagick
+          lombok
+
+          # LSP
+          bash-language-server
+          clang-tools
+          cmake-language-server
+          copilot-language-server
+          docker-language-server
+          emmet-language-server
+          jdt-language-server
+          kotlin-language-server
+          lemminx
+          lua-language-server
+          marksman
+          nixd
+          rust-analyzer
+          tailwindcss-language-server
+          taplo
+          ty
+          typescript-language-server
+          vscode-langservers-extracted
+          vue-language-server
+
+          # DAP
+          gdb
+          vscode-extensions.ms-vscode.cpptools
+          vscode-extensions.vadimcn.vscode-lldb.adapter
+          vscode-extensions.vscjava.vscode-java-debug
+          vscode-extensions.vscjava.vscode-java-test
+          vscode-js-debug
+          vscode-extensions.firefox-devtools.vscode-firefox-debug
+
+          # Formatter
+          beautysh
+          cbfmt
+          dockerfmt
+          google-java-format
+          libxml2
+          nixfmt
+          nufmt
+          prettierd
+          ruff
+          fenix.packages.${system}.latest.rustfmt
+          shfmt
+          sqlfluff
+          stylua
+        ];
+    in
     flake-parts.lib.mkFlake { inherit inputs; } {
       systems = [
         "x86_64-linux"
@@ -48,69 +113,7 @@
             ps.mimetypes
             ps.xml2lua
           ]);
-          defaultPackages = with pkgs; [
-            # Core tools
-            bat
-            curl
-            fd
-            fzf
-            ripgrep
-            tree-sitter
-            unzip
-            wl-clipboard
-            luajitPackages.luarocks
-            luajitPackages.jsregexp
-            luajitPackages.tomlua
-            python314Packages.pynvim
-            translate-shell
-            imagemagick
-            lombok
-
-            # LSP
-            bash-language-server
-            clang-tools
-            cmake-language-server
-            copilot-language-server
-            docker-language-server
-            emmet-language-server
-            jdt-language-server
-            kotlin-language-server
-            lemminx
-            lua-language-server
-            marksman
-            nixd
-            rust-analyzer
-            tailwindcss-language-server
-            taplo
-            ty
-            typescript-language-server
-            vscode-langservers-extracted
-            vue-language-server
-
-            # DAP
-            gdb
-            vscode-extensions.ms-vscode.cpptools
-            vscode-extensions.vadimcn.vscode-lldb.adapter
-            vscode-extensions.vscjava.vscode-java-debug
-            vscode-extensions.vscjava.vscode-java-test
-            vscode-js-debug
-            vscode-extensions.firefox-devtools.vscode-firefox-debug
-
-            # Formatter
-            beautysh
-            cbfmt
-            dockerfmt
-            google-java-format
-            libxml2
-            nixfmt
-            nufmt
-            prettierd
-            ruff
-            fenix.packages.${pkgs.stdenv.hostPlatform.system}.latest.rustfmt
-            shfmt
-            sqlfluff
-            stylua
-          ];
+          defaultPackages = mkToolPackages pkgs pkgs.stdenv.hostPlatform.system;
           getPname = p: p.pname or (builtins.head (lib.splitString "-" (lib.getName p)));
           extraPnames = map getPname cfg.extraPackages;
           filteredDefaults = lib.filter (p: !builtins.elem (getPname p) extraPnames) defaultPackages;
@@ -489,61 +492,7 @@
 
           devShells.default = pkgs'.mkShell {
             packages =
-              (with pkgs'; [
-                bat
-                curl
-                fd
-                fzf
-                ripgrep
-                tree-sitter
-                unzip
-                wl-clipboard
-                luajitPackages.luarocks
-                luajitPackages.jsregexp
-                python314Packages.pynvim
-                translate-shell
-                imagemagick
-                lombok
-                bash-language-server
-                clang-tools
-                cmake-language-server
-                copilot-language-server
-                docker-language-server
-                emmet-language-server
-                jdt-language-server
-                kotlin-language-server
-                lemminx
-                lua-language-server
-                marksman
-                nixd
-                rust-analyzer
-                tailwindcss-language-server
-                taplo
-                ty
-                typescript-language-server
-                vscode-langservers-extracted
-                vue-language-server
-                gdb
-                vscode-extensions.ms-vscode.cpptools
-                vscode-extensions.vadimcn.vscode-lldb.adapter
-                vscode-extensions.vscjava.vscode-java-debug
-                vscode-extensions.vscjava.vscode-java-test
-                vscode-js-debug
-                vscode-extensions.firefox-devtools.vscode-firefox-debug
-                beautysh
-                cbfmt
-                dockerfmt
-                google-java-format
-                libxml2
-                nixfmt
-                nufmt
-                prettierd
-                ruff
-                fenix.packages.${system}.latest.rustfmt
-                shfmt
-                sqlfluff
-                stylua
-              ])
+              (mkToolPackages pkgs' system)
               ++ [
                 pkgs.nix
                 pkgs.home-manager

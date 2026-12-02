@@ -1,9 +1,9 @@
 local api = vim.api
 local M = {}
 
-local PROMPT_GLYPHS = { '>', '›', '❯' }
-local READY_HINTS = { '╭', '╰', '─', '?', '/help', 'Enter' }
-local PLACEHOLDER_PREFIXES = { '^ask ', '^type ', '^enter ', '^send ', '^message ', '^what ', '^describe ', '^write ', '^chat ' }
+local registry = {}
+
+function M.register(entry) registry[entry.id] = entry end
 
 function M.visible(session)
   if not session.buf or not api.nvim_buf_is_valid(session.buf) then return end
@@ -13,25 +13,28 @@ function M.visible(session)
   end
 end
 
-function M.winbar_title()
+function M.winbar_title(adapter_id)
+  local entry = registry[adapter_id]
+  local adapter = entry and entry.adapter
   local win = vim.g.statusline_winid
   local buf = (win and win ~= 0 and api.nvim_win_is_valid(win)) and api.nvim_win_get_buf(win) or 0
-  local instance = vim.b[buf].agy_instance or 1
+  local instance = (adapter and vim.b[buf][adapter.instance_var]) or 1
   local title = vim.b[buf].term_title
   if type(title) == 'string' then
     title = vim.trim(title)
     if title ~= '' and not vim.startswith(title, 'term://') and not vim.startswith(title, '/') then return ('%d: %s'):format(instance, title) end
   end
-  return ('%d: 󰚩 Antigravity CLI'):format(instance)
+  return ('%d: %s'):format(instance, adapter and adapter.default_title or 'Agent CLI')
 end
 
-local WINBAR = "%#Title#%{v:lua.require('configs.agy.terminal').winbar_title()}%*"
+local function winbar_expr(adapter) return ("%%#Title#%%{v:lua.require('configs.agent_sidebar.terminal').winbar_title('%s')}%%*"):format(adapter.id) end
 
-local function set_winbar(win)
-  if vim.wo[win].winbar ~= WINBAR then vim.wo[win].winbar = WINBAR end
+local function set_winbar(win, adapter)
+  local expr = winbar_expr(adapter)
+  if vim.wo[win].winbar ~= expr then vim.wo[win].winbar = expr end
 end
 
-local function configure_window(win)
+local function configure_window(win, adapter)
   local options = vim.wo[win]
   options.number = false
   options.relativenumber = false
@@ -41,7 +44,7 @@ local function configure_window(win)
   options.scrolloff = 0
   options.sidescrolloff = 0
   options.winfixwidth = true
-  set_winbar(win)
+  set_winbar(win, adapter)
 end
 
 local function inner_size(win)
@@ -66,23 +69,37 @@ function M.hide(session)
   if win then hide_window(session, win) end
 end
 
-local function hide_other_agents()
+local function is_any_agent_buf(buf)
+  local ft = vim.bo[buf].filetype
+  if ft == 'claudecode' then return true end
+  for _, entry in pairs(registry) do
+    local adapter = entry.adapter
+    if ft == adapter.filetype or vim.b[buf][adapter.root_var] then return true end
+  end
+  return false
+end
+
+local function hide_other_agents(current_id)
   local tab = api.nvim_get_current_tabpage()
-  local has_codex, has_claude = false, false
+  local current_entry = registry[current_id]
+  local current_adapter = current_entry and current_entry.adapter
+  local found_other = {}
+  local has_claude = false
 
   for _, win in ipairs(api.nvim_tabpage_list_wins(tab)) do
     local buf = api.nvim_win_get_buf(win)
     local ft = vim.bo[buf].filetype
-    if ft == 'codex-terminal' or vim.b[buf].codex_root then
-      has_codex = true
-    elseif ft == 'claudecode' then
+    if ft == 'claudecode' then
       has_claude = true
+    else
+      for id, entry in pairs(registry) do
+        if id ~= current_id and (ft == entry.adapter.filetype or vim.b[buf][entry.adapter.root_var]) then found_other[id] = entry end
+      end
     end
   end
 
-  if has_codex then
-    local ok, codex = pcall(require, 'configs.codex')
-    if ok and type(codex.close) == 'function' then pcall(codex.close) end
+  for _, entry in pairs(found_other) do
+    if type(entry.close) == 'function' then pcall(entry.close) end
   end
 
   if has_claude and vim.fn.exists(':ClaudeCodeClose') == 2 then pcall(function() vim.cmd('ClaudeCodeClose') end) end
@@ -90,7 +107,11 @@ local function hide_other_agents()
   for _, win in ipairs(api.nvim_tabpage_list_wins(tab)) do
     local buf = api.nvim_win_get_buf(win)
     local ft = vim.bo[buf].filetype
-    if ft == 'codex-terminal' or vim.b[buf].codex_root or ft == 'claudecode' then pcall(api.nvim_win_hide, win) end
+    if ft == 'claudecode' then
+      pcall(api.nvim_win_hide, win)
+    elseif current_adapter and ft ~= current_adapter.filetype and not vim.b[buf][current_adapter.root_var] and is_any_agent_buf(buf) then
+      pcall(api.nvim_win_hide, win)
+    end
   end
 end
 
@@ -100,7 +121,7 @@ function M.send(session, bytes)
   return ok and written > 0
 end
 
-local function screen_lines(session)
+function M.screen_lines(session)
   local win = M.visible(session)
   if not win or not session.buf or not api.nvim_buf_is_valid(session.buf) then return {} end
 
@@ -113,49 +134,8 @@ local function screen_lines(session)
   return lines
 end
 
-local function extract_prompt_text(lines)
-  for index = #lines, math.max(1, #lines - 9), -1 do
-    local line = vim.trim(lines[index])
-    if line:sub(1, #'│') == '│' then line = vim.trim(line:sub(#'│' + 1)) end
-    if line:sub(-#'│') == '│' then line = vim.trim(line:sub(1, -#'│' - 1)) end
-    for _, glyph in ipairs(PROMPT_GLYPHS) do
-      if line:sub(1, #glyph) == glyph then
-        local rest = line:sub(#glyph + 1)
-        if rest == '' or rest:match('^%s') then return vim.trim(rest) end
-      end
-    end
-  end
-  return nil
-end
-
-local function looks_ready(lines)
-  if #lines == 0 then return false end
-  if extract_prompt_text(lines) ~= nil then return true end
-  for index = #lines, math.max(1, #lines - 9), -1 do
-    local line = lines[index]
-    for _, hint in ipairs(READY_HINTS) do
-      if line:find(hint, 1, true) then return true end
-    end
-  end
-  return false
-end
-
-function M.empty_composer(session)
-  local win = M.visible(session)
-  if not win or not session.job or not session.ready then return false end
-
-  local lines = screen_lines(session)
-  if #lines == 0 then return false end
-
-  local text = extract_prompt_text(lines)
-  if text == nil then return false end
-  if text == '' then return true end
-
-  local lower = text:lower()
-  if lower:find('for shortcuts', 1, true) or lower:find('for commands', 1, true) then return true end
-  for _, prefix in ipairs(PLACEHOLDER_PREFIXES) do
-    if lower:match(prefix) then return true end
-  end
+function M.empty_composer(adapter, session)
+  if adapter.empty_composer then return adapter.empty_composer(session, M.screen_lines(session)) end
   return false
 end
 
@@ -170,8 +150,9 @@ function M.paste(session)
   return true
 end
 
-local function flush(session)
-  if not session.ready or not session.job then return end
+function M.flush(adapter, session)
+  if adapter.require_ready and not session.ready then return end
+  if not session.job then return end
   M.paste(session)
   if session.pending_slash and #session.pending == 0 then
     local command = session.pending_slash
@@ -203,17 +184,18 @@ local function refresh_view(session, resize)
   end) end
 end
 
-local function watch_terminal(session, buf)
+local function watch_terminal(adapter, session, buf)
   local scheduled = false
   local function schedule_flush()
-    if scheduled or (session.ready and #session.pending == 0 and not session.pending_slash) then return end
+    local has_work = #session.pending > 0 or session.pending_slash ~= nil
+    if scheduled or ((not adapter.require_ready or session.ready) and not has_work) then return end
     scheduled = true
-    local delay = session.ready and 50 or 150
+    local delay = (not adapter.require_ready or session.ready) and 50 or 150
     vim.defer_fn(function()
       scheduled = false
       if session.buf ~= buf or not session.job then return end
-      if not session.ready and looks_ready(screen_lines(session)) then session.ready = true end
-      flush(session)
+      if adapter.require_ready and not session.ready and adapter.looks_ready and adapter.looks_ready(M.screen_lines(session)) then session.ready = true end
+      M.flush(adapter, session)
     end, delay)
   end
 
@@ -222,7 +204,7 @@ local function watch_terminal(session, buf)
     callback = function()
       local win = api.nvim_get_current_win()
       if session.job and api.nvim_win_get_buf(win) == buf then
-        configure_window(win)
+        configure_window(win, adapter)
         api.nvim_win_call(win, function() vim.cmd.startinsert() end)
       end
     end,
@@ -245,30 +227,34 @@ local function watch_terminal(session, buf)
     buffer = buf,
     callback = function(event)
       if session.buf ~= buf then return end
-      if event.data.sequence:match('^\27%][02];') then vim.schedule(function()
-        if M.visible(session) then vim.cmd.redrawstatus() end
-      end) end
+      if event.data.sequence:match('^\27%][02];') then
+        vim.schedule(function()
+          if M.visible(session) then vim.cmd.redrawstatus() end
+        end)
+        return
+      end
+      if adapter.on_term_request then adapter.on_term_request(session, event.data.sequence, schedule_flush) end
     end,
   })
 
   api.nvim_buf_attach(buf, false, { on_lines = schedule_flush })
 end
 
-local function buffer_for(session)
+local function buffer_for(adapter, session)
   if not session.buf or not api.nvim_buf_is_valid(session.buf) then
-    session.job, session.ready = nil, false
+    session.job, session.ready, session.status, session.prompt_kind = nil, false, nil, nil
     session.buf = api.nvim_create_buf(false, true)
-    vim.b[session.buf].agy_root = session.root
-    vim.b[session.buf].agy_buffer_type = 'agy'
-    vim.b[session.buf].agy_instance = session.instance_sequence
+    vim.b[session.buf][adapter.root_var] = session.root
+    vim.b[session.buf][adapter.type_var] = adapter.id
+    vim.b[session.buf][adapter.instance_var] = session.instance_sequence
     vim.bo[session.buf].bufhidden = 'hide'
   end
   return session.buf
 end
 
-local function start(session, config, win, args)
-  local argv = { config.agy_cmd }
-  vim.list_extend(argv, config.agy_args)
+local function start(adapter, session, config, win, args)
+  local argv = { config[adapter.cmd_key] }
+  vim.list_extend(argv, config[adapter.args_key])
   vim.list_extend(argv, args or {})
   local buf = session.buf
   session.ready = false
@@ -278,75 +264,74 @@ local function start(session, config, win, args)
       term = true,
       on_exit = function(id, code)
         if session.job ~= id then return end
-        session.job, session.ready, session.pending, session.pending_slash = nil, false, {}, nil
+        session.job, session.ready, session.status, session.prompt_kind, session.pending, session.pending_slash = nil, false, nil, nil, {}, nil
         vim.schedule(function()
           if session.buf ~= buf or not api.nvim_buf_is_valid(buf) then return end
           for _, target in ipairs(vim.fn.win_findbuf(buf)) do
             if api.nvim_win_is_valid(target) and api.nvim_win_get_buf(target) == buf then hide_window(session, target) end
           end
-          if code ~= 0 then vim.notify(('Antigravity exited with code %d'):format(code), vim.log.levels.WARN, { title = 'Antigravity' }) end
+          if code ~= 0 then vim.notify(('%s exited with code %d'):format(adapter.title, code), vim.log.levels.WARN, { title = adapter.title }) end
         end)
       end,
     })
   end)
-  if job <= 0 then error('Could not start the Antigravity executable', 0) end
+  if job <= 0 then error(('Could not start the %s executable'):format(adapter.title), 0) end
   session.job = job
-  vim.bo[buf].filetype = 'agy-terminal'
-  watch_terminal(session, buf)
+  vim.bo[buf].filetype = adapter.filetype
+  watch_terminal(adapter, session, buf)
 
-  -- Fallback readiness timer so cold-start queues never stall if TUI chrome changes.
-  vim.defer_fn(function()
-    if session.buf == buf and session.job == job and not session.ready then
-      session.ready = true
-      flush(session)
-    end
-  end, 1200)
+  if adapter.ready_fallback_ms then
+    vim.defer_fn(function()
+      if session.buf == buf and session.job == job and not session.ready then
+        session.ready = true
+        M.flush(adapter, session)
+      end
+    end, adapter.ready_fallback_ms)
+  end
 end
 
-function M.show(session, config, focus, args)
-  hide_other_agents()
+function M.show(adapter, session, config, focus, args)
+  hide_other_agents(adapter.id)
 
   local tab = api.nvim_get_current_tabpage()
   local current = api.nvim_get_current_win()
   local current_buf = api.nvim_win_get_buf(current)
-  if api.nvim_win_get_config(current).relative == '' and not vim.b[current_buf].agy_root and not vim.b[current_buf].codex_root and vim.bo[current_buf].filetype ~= 'claudecode' then
-    session.return_to[tab] = current
-  end
+  if api.nvim_win_get_config(current).relative == '' and not is_any_agent_buf(current_buf) then session.return_to[tab] = current end
 
   local win = M.visible(session)
   if session.buf and api.nvim_buf_is_valid(session.buf) and vim.bo[session.buf].buftype == 'terminal' and not session.job then
     local previous = session.buf
     session.buf = nil
-    if win then api.nvim_win_set_buf(win, buffer_for(session)) end
+    if win then api.nvim_win_set_buf(win, buffer_for(adapter, session)) end
     api.nvim_buf_delete(previous, { force = true })
   end
 
-  local buf = buffer_for(session)
+  local buf = buffer_for(adapter, session)
   if not win then
     local width = math.max(1, math.floor(vim.o.columns * config.split_width_percentage))
     if session.job then
       local placeholder = api.nvim_create_buf(false, true)
       win = api.nvim_open_win(placeholder, false, { split = 'right', win = -1, width = width })
-      configure_window(win)
+      configure_window(win, adapter)
       vim.cmd.redraw()
       api.nvim_win_set_buf(win, buf)
       if api.nvim_buf_is_valid(placeholder) then api.nvim_buf_delete(placeholder, { force = true }) end
     else
       win = api.nvim_open_win(buf, false, { split = 'right', win = -1, width = width })
-      configure_window(win)
+      configure_window(win, adapter)
       vim.cmd.redraw()
     end
   else
-    configure_window(win)
+    configure_window(win, adapter)
   end
-  if not session.job then start(session, config, win, args) end
+  if not session.job then start(adapter, session, config, win, args) end
   refresh_view(session, false)
   if focus then
     api.nvim_set_current_win(win)
     vim.cmd.startinsert()
   end
   vim.defer_fn(function()
-    if session.buf == buf and session.ready then flush(session) end
+    if session.buf == buf then M.flush(adapter, session) end
   end, 50)
 end
 

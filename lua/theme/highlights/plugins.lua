@@ -55,7 +55,7 @@ function M.apply(p, opts)
     BlinkCmpKindEvent = { fg = p.orange },
     BlinkCmpKindOperator = { fg = p.red },
     BlinkCmpKindTypeParameter = { fg = p.orange },
-    BlickCmpItemKindCopilot = { fg = p.cyan },
+    BlinkCmpItemKindCopilot = { fg = p.cyan },
 
     -- snacks.nvim
     SnacksNormal = { fg = p.text, bg = float_bg },
@@ -239,8 +239,6 @@ function M.apply(p, opts)
     -- fidget.nvim & misc
     FidgetTitle = { fg = p.accent, bold = true },
     FidgetTask = { fg = p.dimmed2 },
-    AvanteSidebarWinSeparator = { fg = p.dimmed2, bg = 'NONE' },
-    AvanteSidebarWinHorizontalSeparator = { fg = p.dimmed2, bg = 'NONE' },
     JavaRunnerTab = { fg = p.dimmed2, bg = p.surface },
     TermTabActive = { fg = p.purple, bold = true },
     TermTab = { fg = p.dimmed2 },

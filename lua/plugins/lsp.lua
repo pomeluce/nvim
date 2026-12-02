@@ -13,25 +13,49 @@ local function jump(method, picker, message)
 end
 
 local function has_document_highlight(bufnr)
+  local method = vim.lsp.protocol.Methods.textDocument_documentHighlight
   for _, client in ipairs(vim.lsp.get_clients({ bufnr = bufnr })) do
-    if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_documentHighlight) then return true end
+    if client and client:supports_method(method) then return true end
   end
   return false
 end
 
 local map = vim.keymap.set
-local hlword = require('configs.hlword')
-local document_highlight_method = vim.lsp.protocol.Methods.textDocument_documentHighlight
-local document_highlight_handler = vim.lsp.handlers[document_highlight_method]
 local highlight_group = vim.api.nvim_create_augroup('LspReferenceHighlight', { clear = true })
+local lsp_globals_initialized = false
 
--- LSP responses can arrive after their source buffer has been deleted.
-vim.lsp.handlers[document_highlight_method] = function(err, result, ctx, config)
-  if not vim.api.nvim_buf_is_valid(ctx.bufnr) then return end
-  return document_highlight_handler(err, result, ctx, config)
+local function init_lsp_globals()
+  if lsp_globals_initialized then return end
+  lsp_globals_initialized = true
+
+  local document_highlight_method = vim.lsp.protocol.Methods.textDocument_documentHighlight
+  local document_highlight_handler = vim.lsp.handlers[document_highlight_method]
+  -- LSP responses can arrive after their source buffer has been deleted.
+  vim.lsp.handlers[document_highlight_method] = function(err, result, ctx, config)
+    if not vim.api.nvim_buf_is_valid(ctx.bufnr) then return end
+    return document_highlight_handler(err, result, ctx, config)
+  end
+
+  vim.diagnostic.config({
+    virtual_text = { spacing = 4, prefix = '' },
+    signs = {
+      text = {
+        [vim.diagnostic.severity.ERROR] = '',
+        [vim.diagnostic.severity.WARN] = '',
+        [vim.diagnostic.severity.INFO] = '',
+        [vim.diagnostic.severity.HINT] = '',
+      },
+    },
+    severity_sort = true,
+    float = { severity_sort = true },
+  })
+
+  -- 关闭 LSP 自带的颜色高亮
+  vim.lsp.document_color.enable(false)
 end
 
 local function setup_reference_highlight(bufnr)
+  local hlword = require('configs.hlword')
   vim.api.nvim_clear_autocmds({ group = highlight_group, buffer = bufnr })
 
   vim.api.nvim_create_autocmd({ 'CursorHold', 'CursorHoldI' }, {
@@ -67,31 +91,8 @@ end
 
 vim.api.nvim_create_autocmd('LspAttach', {
   callback = function(event)
-    PackUtils.load({ name = 'nvim-lspconfig' })
+    init_lsp_globals()
     local client = assert(vim.lsp.get_client_by_id(event.data.client_id))
-
-    vim.diagnostic.config({
-      virtual_text = { spacing = 4, prefix = '' },
-      signs = {
-        text = {
-          [vim.diagnostic.severity.ERROR] = '',
-          [vim.diagnostic.severity.WARN] = '',
-          [vim.diagnostic.severity.INFO] = '',
-          [vim.diagnostic.severity.HINT] = '',
-        },
-      },
-      severity_sort = true,
-      float = { severity_sort = true },
-    })
-
-    -- 代码折叠 LSP 支持
-    -- if client and client:supports_method('textDocument/foldingRange') then
-    --   local win = vim.api.nvim_get_current_win()
-    --   vim.wo[win][0].foldexpr = 'v:lua.vim.lsp.foldexpr()'
-    -- end
-
-    -- 关闭 LSP 自带的颜色高亮
-    vim.lsp.document_color.enable(false)
 
     -- 内联提示
     if client and client:supports_method(vim.lsp.protocol.Methods.textDocument_inlayHint) then
@@ -151,7 +152,6 @@ vim.api.nvim_create_autocmd('LspAttach', {
       for _, severity in ipairs(severities) do
         local diag = vim.diagnostic.get_next({ bufnr = 0, severity = severity })
         if diag then
-          vim.diagnostic.open_float()
           vim.api.nvim_win_set_cursor(0, { diag.lnum + 1, diag.col })
           vim.schedule(
             function()

@@ -5,6 +5,8 @@
 ---@field src string Git 仓库 URL
 ---@field version? string|vim.VersionRange 版本约束 (如 'v1.*') 或分支名 (如 'main')
 ---@field enabled? boolean|fun():boolean 是否启用 (默认 true)
+---@field eager? boolean 启动时直接加入 runtimepath (默认 false, 按需加载)
+---@field build? string|string[] 安装/更新后执行的构建命令
 
 -- 在 spec 中设置 enabled = false 可禁用插件:
 --   不会下载(如果是新添加的), 跳过对应的 PackUtils.load, 已安装的会纳入清理
@@ -19,7 +21,7 @@ return {
   { src = 'https://github.com/MunifTanjim/nui.nvim' },
 
   -- lsp
-  { src = 'https://github.com/neovim/nvim-lspconfig' },
+  { src = 'https://github.com/neovim/nvim-lspconfig', eager = true },
   { src = 'https://github.com/mfussenegger/nvim-jdtls' },
 
   -- manson
@@ -34,7 +36,6 @@ return {
   { src = 'https://github.com/L3MON4D3/LuaSnip', version = vim.version.range('v2.*') },
   { src = 'https://github.com/rafamadriz/friendly-snippets' },
   { src = 'https://github.com/archie-judd/blink-cmp-words' },
-  { src = 'https://github.com/Kaiser-Yang/blink-cmp-avante' },
   { src = 'https://github.com/windwp/nvim-autopairs' },
 
   -- debugging
@@ -53,7 +54,7 @@ return {
 
   -- edit
   { src = 'https://github.com/windwp/nvim-ts-autotag' },
-  { src = 'https://github.com/yetone/avante.nvim', enabled = false },
+  { src = 'https://github.com/yetone/avante.nvim', enabled = false, build = 'make' },
   { src = 'https://github.com/coder/claudecode.nvim' },
   { src = 'https://github.com/folke/ts-comments.nvim' },
   { src = 'https://github.com/kylechui/nvim-surround' },
@@ -62,7 +63,7 @@ return {
   -- ui
   { src = 'https://github.com/brenoprata10/nvim-highlight-colors' },
   { src = 'https://github.com/lukas-reineke/indent-blankline.nvim' },
-  { src = 'https://github.com/nvim-mini/mini.icons' },
+  { src = 'https://github.com/nvim-mini/mini.icons', eager = true },
   { src = 'https://github.com/folke/noice.nvim' },
 
   -- layout

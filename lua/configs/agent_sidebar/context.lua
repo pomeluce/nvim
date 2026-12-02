@@ -62,20 +62,20 @@ local function git_root(path)
   end
 end
 
-function M.root(path)
+function M.root(root_var, path)
   local cwd = vim.fn.getcwd()
-  local root = vim.b.agy_root or git_root(path or M.buffer_path() or M.tree_path() or cwd) or cwd
+  local root = vim.b[root_var] or git_root(path or M.buffer_path() or M.tree_path() or cwd) or cwd
   return vim.uv.fs_realpath(root) or vim.fs.normalize(root)
 end
 
 function M.path_label(root, path) return vim.fs.relpath(root, path) or path end
 
-function M.path_reference(root, path, start_line, end_line)
+function M.path_reference(root, path, start_line, end_line, prefix)
   local label = M.path_label(root, path)
   if start_line then label = ('%s#L%d'):format(label, start_line) end
   if end_line and end_line ~= start_line then label = ('%s-%d'):format(label, end_line) end
   if label:find('%s') then label = '"' .. label:gsub('"', '\\"') .. '"' end
-  return '@' .. label .. ' '
+  return (prefix or '') .. label .. ' '
 end
 
 function M.selection(opts)

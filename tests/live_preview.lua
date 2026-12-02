@@ -12,9 +12,21 @@ _G.PackUtils = {
     if configure then configure() end
     return true
   end,
+  on_cmd = function(cmds, spec, configure)
+    for _, name in ipairs(cmds) do
+      vim.api.nvim_create_user_command(name, function(opts)
+        for _, cmd_name in ipairs(cmds) do
+          pcall(vim.api.nvim_del_user_command, cmd_name)
+        end
+        _G.PackUtils.load(spec, configure)
+        local args = opts.args ~= '' and (' ' .. opts.args) or ''
+        vim.cmd(name .. args)
+      end, { nargs = '*', range = true, bang = true })
+    end
+  end,
 }
 dofile('lua/plugins/tools/live-preview.lua')
-vim.api.nvim_exec_autocmds('VimEnter', {})
+vim.cmd('LivePreview close')
 
 local Watcher = require('livepreview.server.fswatch').Watcher
 local livepreview = require('livepreview')

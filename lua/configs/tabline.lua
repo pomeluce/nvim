@@ -1,6 +1,48 @@
 local function get_palette() return require('theme.palette').get() end
 local tabufs = require('configs.tabufs')
 
+local function build_display_names(bufs)
+  local by_base = {}
+  for _, buf in ipairs(bufs) do
+    local filename = vim.api.nvim_buf_get_name(buf)
+    if filename ~= '' then
+      local base = vim.fn.fnamemodify(filename, ':t')
+      by_base[base] = by_base[base] or {}
+      table.insert(by_base[base], { buf = buf, filename = filename, parts = vim.split(vim.fn.fnamemodify(filename, ':h'), '/', { plain = true }) })
+    end
+  end
+
+  local names = {}
+  for _, buf in ipairs(bufs) do
+    local filename = vim.api.nvim_buf_get_name(buf)
+    if filename == '' then
+      names[buf] = 'No Name'
+    else
+      local base = vim.fn.fnamemodify(filename, ':t')
+      local group = by_base[base]
+      if not group or #group <= 1 then
+        names[buf] = base
+      else
+        local my_parts = vim.split(vim.fn.fnamemodify(filename, ':h'), '/', { plain = true })
+        local start_idx = #my_parts
+        for _, other in ipairs(group) do
+          if other.buf ~= buf and other.filename ~= filename then
+            for i = #my_parts, 1, -1 do
+              local other_idx = #other.parts - (#my_parts - i)
+              if other_idx < 1 or my_parts[i] ~= other.parts[other_idx] then
+                if i < start_idx then start_idx = i end
+                break
+              end
+            end
+          end
+        end
+        names[buf] = table.concat(my_parts, '/', start_idx, #my_parts) .. '/' .. base
+      end
+    end
+  end
+  return names
+end
+
 return {
   {
     condition = function(self)
@@ -10,23 +52,6 @@ return {
       if vim.bo[bufnr].filetype == 'NvimTree' then
         self.title = ''
         return true
-      end
-      -- snacks explorer 作为左侧 split 侧栏时, 同样在 tabline 占位
-      local ok, Snacks = pcall(require, 'snacks')
-      if ok and Snacks and Snacks.picker then
-        local explorer = Snacks.picker.get({ source = 'explorer' })[1]
-        local root = explorer and explorer.layout and explorer.layout.root
-        local rwin = root and root.win
-        if
-          rwin
-          and vim.api.nvim_win_is_valid(rwin)
-          and vim.api.nvim_win_get_tabpage(rwin) == vim.api.nvim_get_current_tabpage()
-          and vim.api.nvim_win_get_config(rwin).relative == ''
-        then
-          self.winid = rwin
-          self.title = ''
-          return true
-        end
       end
     end,
     provider = function(self)
@@ -39,6 +64,7 @@ return {
   },
   -- buffer
   {
+    init = function(self) self.display_names = build_display_names(tabufs.get_bufs()) end,
     require('heirline.utils').make_buflist(
       {
         -- filename
@@ -77,24 +103,7 @@ return {
           },
           -- name
           {
-            provider = function(self)
-              local filename = self.filename
-              if filename == '' then return 'No Name' end
-              local name = vim.fn.fnamemodify(filename, ':t')
-              local buffers = vim.api.nvim_list_bufs()
-              for _, buf in ipairs(buffers) do
-                local buf_name = vim.api.nvim_buf_get_name(buf)
-                local is_load = vim.api.nvim_buf_is_loaded(buf)
-                if vim.fn.fnamemodify(buf_name, ':t') == name and buf_name ~= filename and is_load then
-                  local input_parts = vim.split(vim.fn.fnamemodify(filename, ':h'), '/')
-                  local buf_parts = vim.split(vim.fn.fnamemodify(buf_name, ':h'), '/')
-                  for i = #input_parts, 1, -1 do
-                    if input_parts[i] ~= buf_parts[#buf_parts + #input_parts - i] then return table.concat(input_parts, '/', i, #input_parts) .. '/' .. name end
-                  end
-                end
-              end
-              return name
-            end,
+            provider = function(self) return (self.display_names and self.display_names[self.bufnr]) or 'No Name' end,
             hl = function(self) return { bold = self.is_active or self.is_visible } end,
           },
           -- modify

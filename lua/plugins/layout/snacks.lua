@@ -12,12 +12,6 @@ vim.api.nvim_create_autocmd('VimEnter', {
           formatters = { icon_width = 3 },
           icons = { git = { staged = '✓', added = '✓', modified = '~', deleted = '', ignored = ' ', renamed = '+', unmerged = '', untracked = '?' } },
           win = { input = { keys = { ['<leader>c'] = { 'close', mode = { 'i' } } } } },
-          sources = {
-            explorer = {
-              layout = { layout = { width = 30, min_width = 30 } },
-              win = { list = { keys = { ['<BS>'] = function() end } } },
-            },
-          },
         },
         dashboard = {
           enabled = true,
@@ -46,12 +40,10 @@ vim.api.nvim_create_autocmd('VimEnter', {
             { section = 'keys', padding = 1, gap = 1 },
           },
         },
-        terminal = { win = { style = 'float', width = math.floor(vim.o.columns * 0.6), height = math.floor(vim.o.lines * 0.65), border = 'rounded' } },
       })
 
       local map = vim.keymap.set
       map('n', '<leader>ff', function() Snacks.picker.smart({ multi = { 'buffers', 'files' } }) end, { desc = 'Smart file picker' })
-      map('n', '<leader>fe', function() Snacks.explorer() end, { desc = 'File explorer' })
       map('n', '<leader>fb', function() Snacks.picker.buffers({ sort_lastused = true }) end, { desc = 'Find buffer' })
       map('n', '<leader>fo', Snacks.picker.recent, { desc = 'Find recent file' })
       map('n', '<leader>fw', Snacks.picker.grep, { desc = 'Live grep in files' })
@@ -100,26 +92,16 @@ vim.api.nvim_create_autocmd('VimEnter', {
       map('n', '<leader>fs', lsp_buffer_symbols, { desc = 'Find symbols in current buffer' })
       map('n', '<leader>fS', Snacks.picker.lsp_workspace_symbols, { desc = 'Find symbols in workspace' })
       map('n', 'grr', function() Snacks.picker.lsp_references({ include_declaration = false, include_current = true }) end, { desc = 'Find lsp references' })
-      -- map({ 'n', 't' }, '<c-t>', Snacks.terminal.toggle, { desc = 'Toggle float terminal' })
 
       -- 命名风格转换 (from plugins.edit.case-convert)
       local cc = {}
       function cc.parse_words(text)
+        local normalized = text:gsub('(%u+)(%u%l)', '%1 %2'):gsub('(%l)(%u)', '%1 %2'):gsub('(%d)(%a)', '%1 %2'):gsub('(%a)(%d)', '%1 %2')
         local words = {}
-        for word in text:gmatch('[^_.%- ]+') do
-          table.insert(words, word)
+        for word in normalized:gmatch('[^_.%- ]+') do
+          table.insert(words, word:lower())
         end
-        if #words == 1 then
-          local word = words[1]
-          words = {}
-          for part in word:gmatch('[A-Z]+[a-z]*|[a-z]+') do
-            table.insert(words, part)
-          end
-          if #words == 0 then words = { text } end
-        end
-        for i, w in ipairs(words) do
-          words[i] = w:lower()
-        end
+        if #words == 0 then words = { text:lower() } end
         return words
       end
       cc.converters = {

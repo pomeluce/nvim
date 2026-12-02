@@ -60,7 +60,7 @@ vim.api.nvim_create_autocmd({ 'BufReadPre', 'BufNewFile', 'InsertEnter', 'Cmdlin
               end,
             },
             snippets = { should_show_items = function(ctx) return ctx.trigger.initial_kind ~= 'trigger_character' end },
-            copilot = { name = 'copilot', module = 'blink-copilot', async = true, opts = { kind_hl = 'BlickCmpItemKindCopilot' } },
+            copilot = { name = 'copilot', module = 'blink-copilot', async = true, opts = { kind_hl = 'BlinkCmpItemKindCopilot' } },
             thesaurus = {
               name = 'blink-cmp-words',
               module = 'blink-cmp-words.thesaurus',
@@ -98,8 +98,7 @@ vim.api.nvim_create_autocmd({ 'BufReadPre', 'BufNewFile', 'InsertEnter', 'Cmdlin
         max_width = 0.20,
       })
       require('luasnip.loaders.from_vscode').lazy_load()
-      require('luasnip.loaders.from_vscode').lazy_load({ paths = { './snippets' } })
-      vim.api.nvim_set_hl(0, 'BlickCmpItemKindCopilot', { fg = '#60B5FF' })
+      require('luasnip.loaders.from_vscode').lazy_load({ paths = { vim.fn.stdpath('config') .. '/snippets' } })
     end)
     if loaded then vim.api.nvim_clear_autocmds({ group = completion_group }) end
   end,

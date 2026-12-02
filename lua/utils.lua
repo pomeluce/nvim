@@ -1,22 +1,5 @@
 local M = {}
 
----@param repo string
----@param cmd string[]
-function M.pack_build(repo, cmd)
-  for _, plugin in ipairs(vim.pack.get()) do
-    if plugin.spec.src and plugin.spec.src:match(repo) then
-      local marker = plugin.path .. '/.build_done'
-      if vim.fn.filereadable(marker) == 1 then return end
-      local result = vim.system(cmd, { cwd = plugin.path }):wait()
-      if result.code == 0 then
-        vim.fn.writefile({ 'ok' }, marker)
-      else
-        vim.notify('Build failed for ' .. plugin.spec.src, vim.log.levels.ERROR)
-      end
-    end
-  end
-end
-
 ---@param path string
 ---@return string|nil
 function M.read_file(path)
@@ -47,15 +30,6 @@ M.lsp = {
   config_merge = function(name, config)
     local is_ok, project_config = pcall(dofile, vim.fn.getcwd() .. '/.nvim/' .. name .. '.lua')
     return vim.tbl_deep_extend('force', config, is_ok and project_config or {})
-  end,
-
-  ---@param pattern string|string[]
-  ---@param server string|string[]
-  enable_server = function(pattern, server)
-    vim.api.nvim_create_autocmd('FileType', {
-      pattern = pattern,
-      callback = function() vim.lsp.enable(server) end,
-    })
   end,
 }
 
