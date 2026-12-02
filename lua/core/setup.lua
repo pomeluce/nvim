@@ -308,6 +308,7 @@ end
 function PackUtils.on_cmd(cmds, spec, config_fn)
   local cmd_list = type(cmds) == 'table' and cmds or { cmds }
   local plugin_name = PackUtils.get_name(spec.name)
+  if PackUtils.disabled_specs and PackUtils.disabled_specs[plugin_name] then return end
   local existing = cmd_stubs[plugin_name]
   if existing then
     vim.list_extend(existing, cmd_list)
@@ -318,6 +319,7 @@ function PackUtils.on_cmd(cmds, spec, config_fn)
   local function dispatch(cmd_name, opts)
     clear_cmd_stubs(plugin_name)
     if not PackUtils.load(spec, config_fn) then return end
+    if vim.fn.exists(':' .. cmd_name) == 0 then return end
     local prefix = opts.range == 2 and (opts.line1 .. ',' .. opts.line2) or (opts.range == 1 and tostring(opts.line1) or '')
     local bang = opts.bang and '!' or ''
     local args = opts.args ~= '' and (' ' .. opts.args) or ''
