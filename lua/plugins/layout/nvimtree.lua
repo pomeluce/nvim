@@ -96,7 +96,10 @@ vim.api.nvim_create_autocmd('BufEnter', {
   callback = function(ev)
     local name = vim.api.nvim_buf_get_name(ev.buf)
     if name ~= '' and vim.fn.isdirectory(name) == 1 then
-      ensure_loaded()
+      if ensure_loaded() then
+        vim.g.nvim_tree_firsttime = 0
+        require('nvim-tree.api').tree.open({ path = name, current_window = true })
+      end
       return true
     end
   end,

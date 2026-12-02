@@ -44,7 +44,7 @@ vim.api.nvim_create_autocmd('BufReadPost', {
 vim.api.nvim_create_autocmd({ 'FocusGained', 'BufEnter', 'CursorHold' }, {
   group = vim.api.nvim_create_augroup('AutoReload', { clear = true }),
   callback = function()
-    if vim.fn.mode() ~= 'c' and vim.bo.buftype == '' then vim.cmd('silent! checktime') end
+    if vim.fn.mode() ~= 'c' and vim.fn.getcmdwintype() == '' and vim.bo.buftype == '' then vim.cmd('silent! checktime') end
   end,
 })
 
