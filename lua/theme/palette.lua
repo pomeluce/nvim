@@ -200,11 +200,6 @@ function M.build(filter)
   c.bg_diff_change = M.blend(c.orange, c.bg, c.is_light and 0.16 or 0.14)
   c.bg_diff_delete = M.blend(c.red, c.bg, c.is_light and 0.16 or 0.14)
   c.bg_diff_text = M.blend(c.cyan, c.bg, c.is_light and 0.24 or 0.22)
-  c.bg_diag_error = M.blend(c.red, c.bg, 0.12)
-  c.bg_diag_warn = M.blend(c.yellow, c.bg, 0.12)
-  c.bg_diag_info = M.blend(c.cyan, c.bg, 0.12)
-  c.bg_diag_hint = M.blend(c.purple, c.bg, 0.12)
-  c.bg_diag_ok = M.blend(c.green, c.bg, 0.12)
   c.bg_lsp_ref = M.blend(c.text, c.bg, 0.12)
   return c
 end
