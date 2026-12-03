@@ -34,6 +34,14 @@ local utils = require('utils')
 ---@field transparent boolean
 ---@field transparent_light boolean
 
+---@class settings.Treesitter
+---@field ensure_installed? string[]
+
+---@class settings.Features
+---@field lsp boolean
+---@field dap boolean
+---@field formatters boolean
+
 ---@class settings.Header.Tmpl
 ---@field python? string
 ---@field lua? string
@@ -62,6 +70,8 @@ local utils = require('utils')
 ---@field database settings.Database
 ---@field file settings.File
 ---@field theme settings.Theme
+---@field treesitter settings.Treesitter
+---@field features settings.Features
 
 local tomlua = require('tomlua')
 
@@ -86,6 +96,8 @@ local defaults = {
     transparent = true,
     transparent_light = false,
   },
+  treesitter = {},
+  features = { lsp = true, dap = true, formatters = true },
 }
 
 local function load_toml()

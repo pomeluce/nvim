@@ -1,3 +1,5 @@
+if not require('settings').features.lsp then return end
+
 ---@param method (vim.lsp.protocol.Method.ClientToServer.Request) LSP method name
 local function jump(method, picker, message)
   return function()

@@ -1,3 +1,5 @@
+if not require('settings').features.dap then return end
+
 vim.api.nvim_create_autocmd('FileType', {
   once = true,
   pattern = { 'c', 'cpp', 'java', 'javascript', 'javascriptreact', 'python', 'rust', 'typescript', 'typescriptreact', 'vue' },
