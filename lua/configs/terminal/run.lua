@@ -57,7 +57,7 @@ function M.run_file()
   if run_cmd[ft] then
     launch(build_cmd(run_cmd[ft]))
   elseif ft == 'markdown' then
-    vim.cmd('MarkdownPreview')
+    vim.cmd('LivePreview start')
   elseif ft == 'java' then
     -- package 项目应使用 JavaRunMain 或自定义 file.run_cmd.java。
     for _, line in ipairs(api.nvim_buf_get_lines(0, 0, -1, false)) do

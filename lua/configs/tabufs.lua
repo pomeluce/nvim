@@ -228,11 +228,12 @@ local function close_buf_with_multiple_tabs(bufnr)
     for _, tab in ipairs(tabs) do
       if tab ~= current_tab then target_tab = tab end
     end
-    vim.cmd('tabnext ' .. target_tab)
+    if target_tab and api.nvim_tabpage_is_valid(target_tab) then api.nvim_set_current_tabpage(target_tab) end
     if api.nvim_tabpage_is_valid(current_tab) then buf_del(bufnr) end
     vim.cmd('redrawtabline')
+    return true
   end
-  return true
+  return false
 end
 
 --- 切换到列表中目标 buffer 之前的有效 buffer
@@ -399,6 +400,13 @@ local function remove_buf_from_tabs(bufnr)
   end
 end
 
+local function has_other_buf(bufnr)
+  for _, candidate in ipairs(M.get_bufs()) do
+    if candidate ~= bufnr then return true end
+  end
+  return false
+end
+
 --- 删除当前 tab 在 BufDelete 后留下的空 buffer
 local function close_current_empty_buf()
   local tab = api.nvim_get_current_tabpage()
@@ -406,13 +414,19 @@ local function close_current_empty_buf()
   if #wins ~= 1 then return end
 
   local bufnr = api.nvim_win_get_buf(wins[1])
-  if M.empty_buf(bufnr) then M.close_buf(bufnr) end
+  if M.empty_buf(bufnr) and has_other_buf(bufnr) then M.close_buf(bufnr) end
 end
 
 --- TabClosed 后清理遗留的空 buffer
 local function close_all_empty_bufs()
   for _, bufnr in ipairs(api.nvim_list_bufs()) do
-    if M.empty_buf(bufnr) then M.close_buf(bufnr) end
+    if M.empty_buf(bufnr) then
+      if vim.fn.bufwinid(bufnr) == -1 then
+        pcall(api.nvim_buf_delete, bufnr, {})
+      elseif has_other_buf(bufnr) then
+        M.close_buf(bufnr)
+      end
+    end
   end
 end
 

@@ -94,13 +94,12 @@ vim.api.nvim_create_autocmd('LspProgress', {
   pattern = { 'begin', 'report', 'end' },
   callback = function(args)
     -- Ensure params exists before accessing its fields
-    if not args.data or not args.data.params then return end
-
-    local data = args.data.params.value
+    local data = args.data and args.data.params and args.data.params.value
+    if not data then return end
     local progress = ''
 
-    if data.percentage then
-      local idx = math.max(1, math.floor(data.percentage / 10))
+    if type(data.percentage) == 'number' then
+      local idx = math.min(#spinners, math.max(1, math.floor(data.percentage / 10)))
       local icon = spinners[idx]
       progress = icon .. ' ' .. data.percentage .. '%% '
     end
@@ -183,22 +182,28 @@ return {
       init = function(self) self.status_dict = vim.b.gitsigns_status_dict end,
       hl = function() return { fg = get_palette().dimmed2 } end,
       -- branch name
-      { provider = function(self) return '  %2(' .. self.status_dict.head .. '%) ' end, hl = { bold = true } },
       {
         provider = function(self)
-          local count = self.status_dict.added or 0
+          local head = self.status_dict and self.status_dict.head or ''
+          return head ~= '' and ('  %2(' .. head .. '%) ') or ''
+        end,
+        hl = { bold = true },
+      },
+      {
+        provider = function(self)
+          local count = self.status_dict and self.status_dict.added or 0
           return count > 0 and (' ' .. count .. ' ')
         end,
       },
       {
         provider = function(self)
-          local count = self.status_dict.removed or 0
+          local count = self.status_dict and self.status_dict.removed or 0
           return count > 0 and (' ' .. count .. ' ')
         end,
       },
       {
         provider = function(self)
-          local count = self.status_dict.changed or 0
+          local count = self.status_dict and self.status_dict.changed or 0
           return count > 0 and (' ' .. count .. ' ')
         end,
       },

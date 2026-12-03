@@ -7,7 +7,7 @@ PackUtils.on_cmd({ 'PasteImage' }, { name = 'img-clip.nvim' }, function()
       prompt_for_file_name = false,
       file_name = '%y%m%d-%H%M%S',
       extension = 'avif',
-      process_cmd = 'magick convert - -quality 75 avif:-',
+      process_cmd = 'magick - -quality 75 avif:-',
     },
     filetypes = {
       markdown = { template = '![image$CURSOR]($FILE_PATH)' },
@@ -25,7 +25,7 @@ PackUtils.on_cmd({ 'PasteImage' }, { name = 'img-clip.nvim' }, function()
       typst = {
         dir_path = './figs',
         extension = 'png',
-        process_cmd = 'magick convert - -density 300 png:-',
+        process_cmd = 'magick - -density 300 png:-',
         formats = { 'jpeg', 'jpg', 'png', 'pdf', 'svg' },
         template = [[
             #align(center)[#image("$FILE_PATH", height: 80%)]

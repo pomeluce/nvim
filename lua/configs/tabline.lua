@@ -55,10 +55,11 @@ return {
       end
     end,
     provider = function(self)
-      local title = self.title
+      if not self.winid or not vim.api.nvim_win_is_valid(self.winid) then return '' end
+      local title = self.title or ''
       local width = vim.api.nvim_win_get_width(self.winid)
-      local pad = math.ceil(width - #title)
-      return '   ' .. title .. string.rep(' ', pad - 2)
+      local pad = math.max(0, math.ceil(width - #title) - 2)
+      return '   ' .. title .. string.rep(' ', pad)
     end,
     hl = function(self) return vim.api.nvim_get_current_win() == self.winid and { fg = get_palette().purple } or {} end,
   },
@@ -77,8 +78,8 @@ return {
           on_click = {
             callback = function(_, minwid, _, button)
               if button == 'm' then
-                vim.schedule(function() vim.api.nvim_buf_delete(minwid, { force = false }) end)
-              else
+                vim.schedule(function() tabufs.close_buf(minwid) end)
+              elseif vim.api.nvim_buf_is_valid(minwid) then
                 vim.api.nvim_win_set_buf(0, minwid)
               end
             end,
@@ -128,10 +129,7 @@ return {
               end,
               on_click = {
                 callback = function(_, minwid)
-                  vim.schedule(function()
-                    vim.api.nvim_buf_delete(minwid, { force = false })
-                    vim.cmd.redrawtabline()
-                  end)
+                  vim.schedule(function() tabufs.close_buf(minwid) end)
                 end,
                 minwid = function(self) return self.bufnr end,
                 name = 'bufclose_cb',
