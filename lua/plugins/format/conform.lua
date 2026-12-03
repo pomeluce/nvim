@@ -1,3 +1,5 @@
+if not require('settings').features.formatters then return end
+
 local sql = require('plugins.format.sql')
 sql.setup()
 

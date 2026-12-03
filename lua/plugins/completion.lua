@@ -1,12 +1,64 @@
+local lsp_enabled = require('settings').features.lsp
 local completion_group = vim.api.nvim_create_augroup('CompletionSetup', { clear = true })
 
-vim.api.nvim_create_autocmd({ 'BufReadPre', 'BufNewFile', 'InsertEnter', 'CmdlineEnter', 'LspAttach' }, {
+vim.api.nvim_create_autocmd({ 'BufReadPre', 'BufNewFile', 'FileType', 'InsertEnter', 'CmdlineEnter', 'LspAttach' }, {
   group = completion_group,
   callback = function()
+    local deps = { 'colorful-menu.nvim', 'LuaSnip', 'friendly-snippets', 'blink-cmp-words' }
+    if lsp_enabled then table.insert(deps, 2, 'blink-copilot') end
+
     local loaded = PackUtils.load({
       name = 'blink.cmp',
-      deps = { 'colorful-menu.nvim', 'blink-copilot', 'LuaSnip', 'friendly-snippets', 'blink-cmp-words' },
+      deps = deps,
     }, function()
+      local providers = {
+        lsp = {
+          name = 'lsp',
+          module = 'blink.cmp.sources.lsp',
+          transform_items = function(ctx, items)
+            local has_yamlls = false
+            if ctx and ctx.bufnr and vim.bo[ctx.bufnr].filetype == 'yaml.docker-compose' then
+              for _, item in ipairs(items) do
+                if item.client_name == 'yamlls' then
+                  has_yamlls = true
+                  break
+                end
+              end
+            end
+            local filtered = {}
+            for _, item in ipairs(items) do
+              if not (has_yamlls and item.client_name == 'docker_language_server') then
+                if item.client_name == 'emmet_ls' or item.client_name == 'emmet_language_server' then item.score_offset = item.score_offset - 10 end
+                filtered[#filtered + 1] = item
+              end
+            end
+            return filtered
+          end,
+        },
+        snippets = { should_show_items = function(ctx) return ctx.trigger.initial_kind ~= 'trigger_character' end },
+        thesaurus = {
+          name = 'blink-cmp-words',
+          module = 'blink-cmp-words.thesaurus',
+          opts = {
+            score_offset = 0,
+            definition_pointers = { '!', '&', '^' },
+            similarity_pointers = { '&', '^' },
+            similarity_depth = 2,
+          },
+        },
+        dictionary = {
+          name = 'blink-cmp-words',
+          module = 'blink-cmp-words.dictionary',
+          opts = {
+            dictionary_search_threshold = 3,
+            score_offset = 0,
+            definition_pointers = { '!', '&', '^' },
+          },
+        },
+        dadbod = { name = 'Dadbod', module = 'vim_dadbod_completion.blink' },
+      }
+      if lsp_enabled then providers.copilot = { name = 'copilot', module = 'blink-copilot', async = true, opts = { kind_hl = 'BlinkCmpItemKindCopilot' } } end
+
       require('blink.cmp').setup({
         completion = {
           trigger = { show_on_trigger_character = false },
@@ -47,48 +99,15 @@ vim.api.nvim_create_autocmd({ 'BufReadPre', 'BufNewFile', 'InsertEnter', 'Cmdlin
         },
         cmdline = { keymap = { preset = 'inherit' }, completion = { menu = { auto_show = true } } },
         sources = {
-          default = { 'lsp', 'snippets', 'copilot', 'path', 'buffer' },
-          providers = {
-            lsp = {
-              name = 'lsp',
-              module = 'blink.cmp.sources.lsp',
-              transform_items = function(_, items)
-                for _, item in ipairs(items) do
-                  if item.client_name == 'emmet_ls' or item.client_name == 'emmet_language_server' then item.score_offset = item.score_offset - 10 end
-                end
-                return items
-              end,
-            },
-            snippets = { should_show_items = function(ctx) return ctx.trigger.initial_kind ~= 'trigger_character' end },
-            copilot = { name = 'copilot', module = 'blink-copilot', async = true, opts = { kind_hl = 'BlinkCmpItemKindCopilot' } },
-            thesaurus = {
-              name = 'blink-cmp-words',
-              module = 'blink-cmp-words.thesaurus',
-              opts = {
-                score_offset = 0,
-                definition_pointers = { '!', '&', '^' },
-                similarity_pointers = { '&', '^' },
-                similarity_depth = 2,
-              },
-            },
-            dictionary = {
-              name = 'blink-cmp-words',
-              module = 'blink-cmp-words.dictionary',
-              opts = {
-                dictionary_search_threshold = 3,
-                score_offset = 0,
-                definition_pointers = { '!', '&', '^' },
-              },
-            },
-            dadbod = { name = 'Dadbod', module = 'vim_dadbod_completion.blink' },
-          },
+          default = lsp_enabled and { 'lsp', 'snippets', 'copilot', 'path', 'buffer' } or { 'snippets', 'path', 'buffer' },
+          providers = providers,
           per_filetype = {
             mysql = { 'snippets', 'dadbod', 'buffer' },
             text = { 'dictionary' },
-            markdown = { 'lsp', 'thesaurus' },
+            markdown = lsp_enabled and { 'lsp', 'thesaurus' } or { 'thesaurus' },
             plsql = { 'snippets', 'dadbod', 'buffer' },
             sql = { 'snippets', 'dadbod', 'buffer' },
-            typst = { 'lsp', 'snippets', 'dictionary' },
+            typst = lsp_enabled and { 'lsp', 'snippets', 'dictionary' } or { 'snippets', 'dictionary' },
             tex = { 'dictionary', 'thesaurus' },
           },
         },

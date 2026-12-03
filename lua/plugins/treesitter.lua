@@ -3,6 +3,38 @@ if require('utils').platform.is_win then vim.env.CC = 'gcc' end
 
 local function has_parser(lang) return lang ~= nil and lang ~= '' and pcall(vim.treesitter.language.inspect, lang) end
 
+local function has_c_compiler()
+  local candidates = { 'cc', 'gcc', 'clang' }
+  if vim.env.CC and vim.env.CC ~= '' then table.insert(candidates, 1, vim.env.CC) end
+  for _, cmd in ipairs(candidates) do
+    if vim.fn.executable(cmd) == 1 then return true end
+  end
+  return false
+end
+
+local default_ensure_installed = {
+  'c',
+  'cmake',
+  'cpp',
+  'css',
+  'go',
+  'http',
+  'java',
+  'javascript',
+  'json',
+  'lua',
+  'markdown',
+  'markdown_inline',
+  'python',
+  'rust',
+  'scss',
+  'toml',
+  'typescript',
+  'tsx',
+  'vue',
+  'yaml',
+}
+
 vim.api.nvim_create_autocmd({ 'BufReadPre', 'BufNewFile' }, {
   once = true,
   callback = function()
@@ -16,35 +48,21 @@ vim.api.nvim_create_autocmd({ 'BufReadPre', 'BufNewFile' }, {
         map({ 'o', 'x' }, lhs, _rhs, { desc = 'Treesitter select: ' .. lhs })
       end
 
-      local ensure_installed = {
-        'c',
-        'cmake',
-        'cpp',
-        'css',
-        'go',
-        'http',
-        'java',
-        'javascript',
-        'json',
-        'lua',
-        'markdown',
-        'markdown_inline',
-        'python',
-        'rust',
-        'scss',
-        'toml',
-        'typescript',
-        'tsx',
-        'vue',
-        'yaml',
-      }
+      local ts_settings = require('settings').treesitter or {}
+      local ensure_installed = ts_settings.ensure_installed ~= nil and ts_settings.ensure_installed or default_ensure_installed
 
       local ts = require('nvim-treesitter')
       local missing = {}
       for _, lang in ipairs(ensure_installed) do
         if not has_parser(lang) then table.insert(missing, lang) end
       end
-      if #missing > 0 then ts.install(missing) end
+      if #missing > 0 then
+        if has_c_compiler() then
+          ts.install(missing)
+        else
+          vim.notify_once('No C compiler found in PATH; skipping automatic treesitter parser compilation', vim.log.levels.WARN)
+        end
+      end
 
       -- 按需安装缺失 parser 并启动高亮
       vim.api.nvim_create_autocmd('FileType', {
@@ -61,6 +79,10 @@ vim.api.nvim_create_autocmd({ 'BufReadPre', 'BufNewFile' }, {
 
           local parsers = require('nvim-treesitter.parsers')
           if not parsers[lang] or not ts.install then return end
+          if not has_c_compiler() then
+            vim.notify_once('No C compiler found in PATH; skipping automatic treesitter parser compilation', vim.log.levels.WARN)
+            return
+          end
           ts.install({ lang }):await(function(err)
             if err then
               vim.notify('Treesitter install error for ft: ' .. event.match .. ' err: ' .. err)

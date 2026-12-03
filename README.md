@@ -63,6 +63,16 @@ nvim
           programs.akvim = {
             enable = true;
 
+            # 依赖档位: "full"（默认，全量开发工具）或 "minimal"（仅基础工具 + C 编译器，适合 VPS）
+            profile = "full";
+
+            # 可按需细粒度覆盖（默认均跟随 profile 联动，并自动同步写入 settings.toml [features]）
+            # features = {
+            #   lsp.enable = false;
+            #   dap.enable = false;
+            #   formatters.enable = false;
+            # };
+
             # 按需追加系统包
             extraPackages = with pkgs; [ lazygit ];
 
@@ -88,6 +98,19 @@ nvim
 
 > **开发调试：** 在仓库目录下运行 `nix develop` 进入开发环境，仓库会自动链接到 `~/.config/nvim`，直接用 `nvim` 修改配置、 `:PkUpdate` 更新插件。退出 shell 后链接自动清理。
 
+#### 轻量 / 服务器档位（VPS 示例）
+
+对于低配服务器，可设置 `profile = "minimal"` 并与宿主配置开关联动，仅保留基础编辑工具（含 `wl-clipboard`、`imagemagick`、`translate-shell`）与 C 编译器（`stdenv.cc`，用于按需编译 treesitter parser），断开 LSP/DAP/Formatter 及 `JAVA_LOMBOK`/`VSC_*` 闭包依赖，同时自动将 `[features]` 中的 `lsp` / `dap` / `formatters` 设为 `false`，同步关闭 Neovim 侧对应插件与功能：
+
+```nix
+programs.akvim = {
+  enable = true;
+  profile = if mo.profiles.dev.enable then "full" else "minimal";
+};
+```
+
+`profile = "minimal"` 会默认生成 `treesitter.ensure_installed = []`，避免首次打开文件时一口气编译 20 个语言 parser，改为按 `FileType` 或 `:TSInstall` 按需编译。
+
 #### 手动管理依赖（不使用 flake）
 
 如果不使用 flake，可在 `configuration.nix` 或 home-manager 中手动声明 `programs.neovim.extraPackages`：
@@ -102,7 +125,7 @@ nvim
     extraLuaPackages = ps: [ ps.tomlua ps.mimetypes ps.xml2lua ];
     extraPackages = with pkgs; [
       # === 基础工具 ===
-      bat curl fd fzf ripgrep tree-sitter unzip wl-clipboard
+      bat curl fd fzf ripgrep stdenv.cc tree-sitter unzip wl-clipboard
       luajitPackages.jsregexp
 
       # === 插件外部依赖 ===
@@ -115,6 +138,7 @@ nvim
       cmake-language-server
       copilot-language-server
       docker-language-server
+      dockerfile-language-server
       emmet-language-server
       jdt-language-server     # Java
       kotlin-language-server
@@ -129,6 +153,7 @@ nvim
       typescript-language-server
       vscode-langservers-extracted  # HTML/CSS/JSON
       vue-language-server
+      yaml-language-server
 
       # === DAP ===
       gdb
@@ -215,10 +240,10 @@ luarocks --lua-version=5.1 --tree="$REST_NVIM_ROCKS" install xml2lua 1.6-2
 以下 LSP 服务器在 `mason.enable = true` 时自动安装：
 
 ```
-bashls, clangd, cmake, cssls, docker_language_server,
+bashls, clangd, cmake, cssls, docker_language_server, dockerls,
 emmet_language_server, html, jsonls, kotlin_language_server, lemminx,
 lua_ls, marksman, nixd, rust_analyzer, tailwindcss, taplo, ts_ls, ty,
-vue_ls
+vue_ls, yamlls
 ```
 
 DAP 和 Formatter 也通过 Mason 的 `automatic_installation = true` 自动管理。
@@ -336,6 +361,10 @@ default = true   # 标记为默认运行时
 | `lsp.jdtls.maven.userSettings`   | `string`   | —                                     | Maven user settings.xml 路径                                |
 | `lsp.jdtls.maven.globalSettings` | `string`   | —                                     | Maven global settings.xml 路径                              |
 | `file.run_cmd`                   | `table`    | `{}`                                  | 按文件类型映射的运行命令(`{file}` 为路径占位符, 省略则追加) |
+| `treesitter.ensure_installed`    | `string[]` | 内置 20 种常用语言                    | 启动时预装的 Treesitter parser 列表（设 `[]` 则按需编译）   |
+| `features.lsp`                   | `boolean`  | `true`                                | 是否启用 LSP 插件与服务器配置（Nix module 会自动同步）      |
+| `features.dap`                   | `boolean`  | `true`                                | 是否启用 DAP 调试插件与适配器（Nix module 会自动同步）      |
+| `features.formatters`            | `boolean`  | `true`                                | 是否启用 conform.nvim 格式化器与保存自动缩进回退            |
 
 ### Header 文件头模板
 

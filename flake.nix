@@ -28,69 +28,74 @@
       ...
     }:
     let
-      mkToolPackages =
-        pkgs: system: with pkgs; [
-          # Core tools
-          bat
-          curl
-          fd
-          fzf
-          ripgrep
-          tree-sitter
-          unzip
-          wl-clipboard
-          luajitPackages.luarocks
-          luajitPackages.jsregexp
-          luajitPackages.tomlua
-          translate-shell
-          imagemagick
-          lombok
+      mkPackageGroups =
+        pkgs: system: with pkgs; {
+          core = [
+            bat
+            curl
+            fd
+            fzf
+            imagemagick
+            ripgrep
+            stdenv.cc
+            translate-shell
+            tree-sitter
+            unzip
+            luajitPackages.jsregexp
+            luajitPackages.tomlua
+          ] ++ pkgs.lib.optionals stdenv.isLinux [ wl-clipboard ];
 
-          # LSP
-          bash-language-server
-          clang-tools
-          cmake-language-server
-          copilot-language-server
-          docker-language-server
-          emmet-language-server
-          jdt-language-server
-          kotlin-language-server
-          lemminx
-          lua-language-server
-          marksman
-          nixd
-          rust-analyzer
-          tailwindcss-language-server
-          taplo
-          ty
-          typescript-language-server
-          vscode-langservers-extracted
-          vue-language-server
+          lsp = [
+            bash-language-server
+            clang-tools
+            cmake-language-server
+            copilot-language-server
+            docker-language-server
+            dockerfile-language-server
+            emmet-language-server
+            jdt-language-server
+            kotlin-language-server
+            lemminx
+            lombok
+            lua-language-server
+            marksman
+            nixd
+            rust-analyzer
+            tailwindcss-language-server
+            taplo
+            ty
+            typescript-language-server
+            vscode-langservers-extracted
+            vue-language-server
+            yaml-language-server
+          ];
 
-          # DAP
-          gdb
-          vscode-extensions.ms-vscode.cpptools
-          vscode-extensions.vadimcn.vscode-lldb.adapter
-          vscode-extensions.vscjava.vscode-java-debug
-          vscode-extensions.vscjava.vscode-java-test
-          vscode-js-debug
-          vscode-extensions.firefox-devtools.vscode-firefox-debug
+          dap = [
+            gdb
+            vscode-extensions.ms-vscode.cpptools
+            vscode-extensions.vadimcn.vscode-lldb.adapter
+            vscode-extensions.vscjava.vscode-java-debug
+            vscode-extensions.vscjava.vscode-java-test
+            vscode-js-debug
+            vscode-extensions.firefox-devtools.vscode-firefox-debug
+          ];
 
-          # Formatter
-          beautysh
-          cbfmt
-          dockerfmt
-          google-java-format
-          libxml2
-          nixfmt
-          nufmt
-          prettierd
-          ruff
-          fenix.packages.${system}.latest.rustfmt
-          shfmt
-          sqlfluff
-          stylua
-        ];
+          formatters = [
+            beautysh
+            cbfmt
+            dockerfmt
+            google-java-format
+            libxml2
+            nixfmt
+            nufmt
+            prettierd
+            ruff
+            fenix.packages.${system}.latest.rustfmt
+            shfmt
+            sqlfluff
+            stylua
+          ];
+        };
     in
     flake-parts.lib.mkFlake { inherit inputs; } {
       systems = [
@@ -113,7 +118,12 @@
             ps.mimetypes
             ps.xml2lua
           ]);
-          defaultPackages = mkToolPackages pkgs pkgs.stdenv.hostPlatform.system;
+          groups = mkPackageGroups pkgs pkgs.stdenv.hostPlatform.system;
+          defaultPackages =
+            groups.core
+            ++ lib.optionals cfg.features.lsp.enable groups.lsp
+            ++ lib.optionals cfg.features.dap.enable groups.dap
+            ++ lib.optionals cfg.features.formatters.enable groups.formatters;
           getPname = p: p.pname or (builtins.head (lib.splitString "-" (lib.getName p)));
           extraPnames = map getPname cfg.extraPackages;
           filteredDefaults = lib.filter (p: !builtins.elem (getPname p) extraPnames) defaultPackages;
@@ -147,6 +157,39 @@
               type = lib.types.bool;
               default = true;
               description = "Set EDITOR and VISUAL to akvim (AkironVim).";
+            };
+
+            profile = lib.mkOption {
+              type = lib.types.enum [
+                "full"
+                "minimal"
+              ];
+              default = "full";
+              description = "Dependency profile preset ('full' includes LSP/DAP/formatters; 'minimal' keeps only core tools and C compiler).";
+            };
+
+            features = lib.mkOption {
+              type = lib.types.submodule {
+                options = {
+                  lsp.enable = lib.mkOption {
+                    type = lib.types.bool;
+                    default = cfg.profile == "full";
+                    description = "Include bundled LSP servers and Lombok runtime.";
+                  };
+                  dap.enable = lib.mkOption {
+                    type = lib.types.bool;
+                    default = cfg.profile == "full";
+                    description = "Include bundled DAP debuggers and VSCode debug adapters.";
+                  };
+                  formatters.enable = lib.mkOption {
+                    type = lib.types.bool;
+                    default = cfg.profile == "full";
+                    description = "Include bundled code formatters.";
+                  };
+                };
+              };
+              default = { };
+              description = "Fine-grained runtime dependency feature toggles (defaulting from programs.akvim.profile), synced to both Nix packages and settings.toml [features].";
             };
 
             settings = lib.mkOption {
@@ -319,6 +362,18 @@
                     default = { };
                     description = "Monokai Pro theme settings.";
                   };
+
+                  treesitter = lib.mkOption {
+                    type = lib.types.submodule {
+                      options.ensure_installed = lib.mkOption {
+                        type = lib.types.nullOr (lib.types.listOf lib.types.str);
+                        default = if cfg.profile == "minimal" then [ ] else null;
+                        description = "Treesitter parsers to ensure installed at startup (null uses AkironVim defaults; [] compiles parsers on demand).";
+                      };
+                    };
+                    default = { };
+                    description = "Treesitter settings.";
+                  };
                 };
               };
               default = { };
@@ -330,27 +385,27 @@
                 options = {
                   JAVA_LOMBOK = lib.mkOption {
                     type = lib.types.nullOr lib.types.str;
-                    default = "${pkgs.lombok}/share/java/lombok.jar";
+                    default = if cfg.features.lsp.enable then "${pkgs.lombok}/share/java/lombok.jar" else null;
                     description = "Lombok jar path (JAVA_LOMBOK env var).";
                   };
                   VSC_JAVA_DEBUG = lib.mkOption {
                     type = lib.types.nullOr lib.types.str;
-                    default = "${pkgs.vscode-extensions.vscjava.vscode-java-debug}/share/vscode/extensions/vscjava.vscode-java-debug";
+                    default = if cfg.features.dap.enable then "${pkgs.vscode-extensions.vscjava.vscode-java-debug}/share/vscode/extensions/vscjava.vscode-java-debug" else null;
                     description = "vscode-java-debug extension path.";
                   };
                   VSC_JAVA_TEST = lib.mkOption {
                     type = lib.types.nullOr lib.types.str;
-                    default = "${pkgs.vscode-extensions.vscjava.vscode-java-test}/share/vscode/extensions/vscjava.vscode-java-test";
+                    default = if cfg.features.dap.enable then "${pkgs.vscode-extensions.vscjava.vscode-java-test}/share/vscode/extensions/vscjava.vscode-java-test" else null;
                     description = "vscode-java-test extension path.";
                   };
                   VSC_CPPTOOLS_DEBUG = lib.mkOption {
                     type = lib.types.nullOr lib.types.str;
-                    default = "${pkgs.vscode-extensions.ms-vscode.cpptools}/share/vscode/extensions/ms-vscode.cpptools";
+                    default = if cfg.features.dap.enable then "${pkgs.vscode-extensions.ms-vscode.cpptools}/share/vscode/extensions/ms-vscode.cpptools" else null;
                     description = "vscode-cpptools extension path.";
                   };
                   VSC_FIREFOX_DEBUG = lib.mkOption {
                     type = lib.types.nullOr lib.types.str;
-                    default = "${pkgs.vscode-extensions.firefox-devtools.vscode-firefox-debug}/share/vscode/extensions/firefox-devtools.vscode-firefox-debug";
+                    default = if cfg.features.dap.enable then "${pkgs.vscode-extensions.firefox-devtools.vscode-firefox-debug}/share/vscode/extensions/firefox-devtools.vscode-firefox-debug" else null;
                     description = "vscode-firefox-debug extension path.";
                   };
                 };
@@ -379,7 +434,14 @@
                   else
                     val;
                 cleanSettings = filterNulls cfg.settings;
-                settingsFile = (pkgs.formats.toml { }).generate "settings.toml" cleanSettings;
+                effectiveSettings = cleanSettings // {
+                  features = {
+                    lsp = cfg.features.lsp.enable;
+                    dap = cfg.features.dap.enable;
+                    formatters = cfg.features.formatters.enable;
+                  };
+                };
+                settingsFile = (pkgs.formats.toml { }).generate "settings.toml" effectiveSettings;
               in
               lib.mkMerge [
                 {
@@ -490,13 +552,21 @@
 
           packages.default = akvimPackage;
 
-          devShells.default = pkgs'.mkShell {
-            packages =
-              (mkToolPackages pkgs' system)
-              ++ [
-                pkgs.nix
-                pkgs.home-manager
-              ];
+          devShells.default =
+            let
+              groups = mkPackageGroups pkgs' system;
+            in
+            pkgs'.mkShell {
+              packages =
+                groups.core
+                ++ groups.lsp
+                ++ groups.dap
+                ++ groups.formatters
+                ++ [
+                  pkgs'.luajitPackages.luarocks
+                  pkgs.nix
+                  pkgs.home-manager
+                ];
 
             shellHook = ''
               unset NVIM_APPNAME
@@ -539,6 +609,24 @@
                     home.stateVersion = "26.11";
 
                     programs.akvim.enable = true;
+                  }
+                ];
+              }).activationPackage;
+
+            home-manager-module-minimal =
+              (home-manager.lib.homeManagerConfiguration {
+                inherit pkgs;
+                modules = [
+                  self.homeManagerModules.default
+                  {
+                    home.username = "akiron-vim-minimal-test";
+                    home.homeDirectory = "/home/akiron-vim-minimal-test";
+                    home.stateVersion = "26.11";
+
+                    programs.akvim = {
+                      enable = true;
+                      profile = "minimal";
+                    };
                   }
                 ];
               }).activationPackage;

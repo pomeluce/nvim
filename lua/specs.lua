@@ -14,6 +14,8 @@
 --     { src = 'https://...', enabled = false }
 --     { src = 'https://...', enabled = function() return vim.fn.executable('some-tool') == 1 end }
 
+local settings = require('settings')
+
 ---@type PackUtils.Spec[]
 return {
   -- 公共依赖
@@ -21,31 +23,31 @@ return {
   { src = 'https://github.com/MunifTanjim/nui.nvim' },
 
   -- lsp
-  { src = 'https://github.com/neovim/nvim-lspconfig', eager = true },
-  { src = 'https://github.com/mfussenegger/nvim-jdtls' },
+  { src = 'https://github.com/neovim/nvim-lspconfig', enabled = settings.features.lsp, eager = true },
+  { src = 'https://github.com/mfussenegger/nvim-jdtls', enabled = settings.features.lsp },
 
   -- manson
-  { src = 'https://github.com/mason-org/mason.nvim', enabled = require('settings').mason.enable },
-  { src = 'https://github.com/williamboman/mason-lspconfig.nvim', enabled = require('settings').mason.enable },
-  { src = 'https://github.com/jay-babu/mason-nvim-dap.nvim', enabled = require('settings').mason.enable },
+  { src = 'https://github.com/mason-org/mason.nvim', enabled = settings.mason.enable },
+  { src = 'https://github.com/williamboman/mason-lspconfig.nvim', enabled = settings.mason.enable and settings.features.lsp },
+  { src = 'https://github.com/jay-babu/mason-nvim-dap.nvim', enabled = settings.mason.enable and settings.features.dap },
 
   -- completion
   { src = 'https://github.com/saghen/blink.cmp', version = vim.version.range('v1.*') },
   { src = 'https://github.com/xzbdmw/colorful-menu.nvim' },
-  { src = 'https://github.com/fang2hou/blink-copilot' },
+  { src = 'https://github.com/fang2hou/blink-copilot', enabled = settings.features.lsp },
   { src = 'https://github.com/L3MON4D3/LuaSnip', version = vim.version.range('v2.*') },
   { src = 'https://github.com/rafamadriz/friendly-snippets' },
   { src = 'https://github.com/archie-judd/blink-cmp-words' },
   { src = 'https://github.com/windwp/nvim-autopairs' },
 
   -- debugging
-  { src = 'https://github.com/mfussenegger/nvim-dap' },
-  { src = 'https://github.com/rcarriga/nvim-dap-ui' },
-  { src = 'https://github.com/theHamsta/nvim-dap-virtual-text' },
+  { src = 'https://github.com/mfussenegger/nvim-dap', enabled = settings.features.dap },
+  { src = 'https://github.com/rcarriga/nvim-dap-ui', enabled = settings.features.dap },
+  { src = 'https://github.com/theHamsta/nvim-dap-virtual-text', enabled = settings.features.dap },
   { src = 'https://github.com/nvim-neotest/nvim-nio' },
 
   -- format
-  { src = 'https://github.com/stevearc/conform.nvim' },
+  { src = 'https://github.com/stevearc/conform.nvim', enabled = settings.features.formatters },
 
   -- treesitter
   { src = 'https://github.com/nvim-treesitter/nvim-treesitter' },

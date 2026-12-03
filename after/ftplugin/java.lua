@@ -1,3 +1,5 @@
+if not require('settings').features.lsp then return end
+
 local bufnr = vim.api.nvim_get_current_buf()
 local actions = require('configs.java.actions')
 
