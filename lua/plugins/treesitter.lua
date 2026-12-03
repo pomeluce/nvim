@@ -73,7 +73,10 @@ vim.api.nvim_create_autocmd({ 'BufReadPre', 'BufNewFile' }, {
           if not lang then return end
 
           if has_parser(lang) then
-            pcall(vim.treesitter.start, event.buf)
+            local ok, err = pcall(vim.treesitter.start, event.buf)
+            if not ok and type(err) == 'string' and err:find('Query error', 1, true) then
+              vim.notify_once(('Treesitter query error for %s (run :TSUpdate to sync parsers)'):format(lang), vim.log.levels.WARN)
+            end
             return
           end
 

@@ -2,8 +2,7 @@ if vim.b.load_md_plugin then return end
 vim.b.load_md_plugin = true
 
 if not vim.g._render_markdown_setup then
-  vim.g._render_markdown_setup = true
-  if PackUtils then PackUtils.load({ name = 'render-markdown.nvim' }) end
+  local loaded = not PackUtils or PackUtils.load({ name = 'render-markdown.nvim' })
 
   local opts = {
     callout = {
@@ -88,11 +87,12 @@ if not vim.g._render_markdown_setup then
     file_types = { 'markdown' },
   }
 
-  local ok, rm = pcall(require, 'render-markdown')
-  if ok then
-    rm.setup(opts)
-  else
-    vim.schedule(function() require('render-markdown').setup(opts) end)
+  if loaded then
+    local ok, rm = pcall(require, 'render-markdown')
+    if ok then
+      rm.setup(opts)
+      vim.g._render_markdown_setup = true
+    end
   end
 end
 
@@ -105,17 +105,21 @@ local function open_url()
     if not open_bracket then break end
     local close_bracket = line:find('%]', open_bracket + 1)
     if not close_bracket then break end
-    local open_paren = line:find('%(', close_bracket + 1)
-    if not open_paren then break end
-    local close_paren = line:find('%)', open_paren + 1)
-    if not close_paren then break end
-    if (cursor_col >= open_bracket and cursor_col <= close_bracket) or (cursor_col >= open_paren and cursor_col <= close_paren) then
-      local url = line:sub(open_paren + 1, close_paren - 1)
-      vim.ui.open(url)
-      return
+    if line:sub(close_bracket + 1, close_bracket + 1) == '(' then
+      local open_paren = close_bracket + 1
+      local close_paren = line:find('%)', open_paren + 1)
+      if not close_paren then break end
+      if (cursor_col >= open_bracket and cursor_col <= close_bracket) or (cursor_col >= open_paren and cursor_col <= close_paren) then
+        local url = line:sub(open_paren + 1, close_paren - 1)
+        vim.ui.open(url)
+        return
+      end
+      pos = close_paren + 1
+    else
+      pos = close_bracket + 1
     end
-    pos = close_paren + 1
   end
-  vim.cmd('normal! gx')
+  local target = vim.fn.expand('<cfile>')
+  if target ~= '' then vim.ui.open(target) end
 end
 vim.keymap.set('n', 'gx', open_url, { buffer = true, desc = 'URL opener for markdown' })

@@ -3,12 +3,18 @@ if not require('settings').features.lsp then return end
 ---@param method (vim.lsp.protocol.Method.ClientToServer.Request) LSP method name
 local function jump(method, picker, message)
   return function()
-    local params = vim.lsp.util.make_position_params(0, 'utf-8')
-    vim.lsp.buf_request(0, method, params, function(_, result, _, _)
-      if not result or vim.tbl_isempty(result) then
-        vim.notify(message or 'No result found', vim.log.levels.INFO)
-      else
+    vim.lsp.buf_request_all(0, method, function(client) return vim.lsp.util.make_position_params(0, client.offset_encoding) end, function(results)
+      local found = false
+      for _, resp in pairs(results or {}) do
+        if resp and resp.result and not vim.tbl_isempty(resp.result) then
+          found = true
+          break
+        end
+      end
+      if found then
         picker()
+      else
+        vim.notify(message or 'No result found', vim.log.levels.INFO)
       end
     end)
   end
@@ -34,7 +40,7 @@ local function init_lsp_globals()
   local document_highlight_handler = vim.lsp.handlers[document_highlight_method]
   -- LSP responses can arrive after their source buffer has been deleted.
   vim.lsp.handlers[document_highlight_method] = function(err, result, ctx, config)
-    if not vim.api.nvim_buf_is_valid(ctx.bufnr) then return end
+    if not (ctx and ctx.bufnr and vim.api.nvim_buf_is_valid(ctx.bufnr)) then return end
     return document_highlight_handler(err, result, ctx, config)
   end
 

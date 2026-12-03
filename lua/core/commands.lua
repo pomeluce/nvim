@@ -42,19 +42,17 @@ end, { nargs = 1, range = true, desc = 'replace word with confirm' })
 
 -- 重设tab长度
 register('SetTab', function(opts)
-  local tab_len = opts.args
-  if vim.fn.empty(tab_len) == 0 then
-    vim.bo.shiftwidth = tonumber(tab_len)
-    vim.bo.softtabstop = tonumber(tab_len)
-    vim.bo.tabstop = tonumber(tab_len)
-  else
-    local l_tab_len = vim.fn.input('input shiftwidth: ')
-    if vim.fn.empty(l_tab_len) == 0 then
-      vim.bo.shiftwidth = tonumber(l_tab_len)
-      vim.bo.softtabstop = tonumber(l_tab_len)
-      vim.bo.tabstop = tonumber(l_tab_len)
-    end
+  local raw = opts.args
+  if raw == '' then raw = vim.fn.input('input shiftwidth: ') end
+  local tab_len = tonumber(raw)
+  if not tab_len or tab_len <= 0 then
+    if raw ~= '' then vim.notify('Invalid tab width: ' .. raw, vim.log.levels.WARN) end
+    return
   end
+
+  vim.bo.shiftwidth = tab_len
+  vim.bo.softtabstop = tab_len
+  vim.bo.tabstop = tab_len
 
   vim.cmd('redraw!')
   print('shiftwidth: ' .. vim.bo.shiftwidth)
@@ -62,7 +60,16 @@ end, { nargs = '?', desc = 'set tab width' })
 
 -- 设置高亮
 register('SetHL', function(opts)
-  local hls = loadstring('return ' .. opts.args)()
+  local fn, err = loadstring('return ' .. opts.args)
+  if not fn then
+    vim.notify('SetHL syntax error: ' .. tostring(err), vim.log.levels.ERROR)
+    return
+  end
+  local ok, hls = pcall(fn)
+  if not ok or type(hls) ~= 'table' then
+    vim.notify('SetHL expected a table: ' .. tostring(hls), vim.log.levels.ERROR)
+    return
+  end
   local colormode = vim.o.termguicolors and '' or 'cterm'
   for group, color in pairs(hls) do
     local opt = {}

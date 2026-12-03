@@ -68,7 +68,9 @@ vim.api.nvim_create_autocmd({ 'FileType' }, {
   pattern = 'bigfile',
   callback = function(ev)
     vim.b.minianimate_disable = true
-    vim.schedule(function() vim.bo[ev.buf].syntax = vim.filetype.match({ buf = ev.buf }) or '' end)
+    vim.schedule(function()
+      if vim.api.nvim_buf_is_valid(ev.buf) then vim.bo[ev.buf].syntax = vim.filetype.match({ buf = ev.buf }) or '' end
+    end)
   end,
 })
 
@@ -81,7 +83,7 @@ vim.api.nvim_create_autocmd('BufReadPre', {
 vim.api.nvim_create_autocmd('BufWinLeave', {
   group = foldGroup,
   callback = function(args)
-    if vim.bo[args.buf].buftype == '' and vim.api.nvim_buf_get_name(args.buf) ~= '' then vim.cmd('silent! mkview') end
+    if args.buf == vim.api.nvim_get_current_buf() and vim.bo[args.buf].buftype == '' and vim.api.nvim_buf_get_name(args.buf) ~= '' then vim.cmd('silent! mkview') end
   end,
 })
 vim.api.nvim_create_autocmd('BufWinEnter', {
@@ -89,7 +91,7 @@ vim.api.nvim_create_autocmd('BufWinEnter', {
   callback = function(args)
     if vim.b[args.buf].skip_fold_view then
       vim.b[args.buf].skip_fold_view = false
-    elseif vim.bo[args.buf].buftype == '' and vim.api.nvim_buf_get_name(args.buf) ~= '' then
+    elseif args.buf == vim.api.nvim_get_current_buf() and vim.bo[args.buf].buftype == '' and vim.api.nvim_buf_get_name(args.buf) ~= '' then
       vim.cmd('silent! loadview')
     end
     vim.b[args.buf].fold_view_initialized = true

@@ -23,7 +23,9 @@ end
 vim.api.nvim_buf_attach(buffer, false, {
   on_lines = hide_markers,
   -- :quit unloads the pane buffer and detaches this listener.
-  on_detach = function() vim.b[buffer].rest_response_markers_hidden = nil end,
+  on_detach = function()
+    if vim.api.nvim_buf_is_valid(buffer) then vim.b[buffer].rest_response_markers_hidden = nil end
+  end,
 })
 vim.api.nvim_create_autocmd('BufWinEnter', {
   group = vim.api.nvim_create_augroup('RestResponseMarkers' .. buffer, { clear = true }),

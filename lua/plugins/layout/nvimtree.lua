@@ -111,6 +111,6 @@ vim.keymap.set('n', 'T', function()
     vim.cmd('NvimTreeToggle')
   else
     vim.g.nvim_tree_firsttime = 0
-    vim.cmd('NvimTreeToggle ' .. vim.fn.getcwd())
+    vim.cmd('NvimTreeToggle ' .. vim.fn.fnameescape(vim.fn.getcwd()))
   end
 end, { desc = 'Toggle file tree' })

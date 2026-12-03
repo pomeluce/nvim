@@ -60,9 +60,9 @@ vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
         formatters = {
           beautysh = {
             command = 'beautysh',
-            args = function()
-              local shiftwidth = vim.opt.shiftwidth:get()
-              local expandtab = vim.opt.expandtab:get()
+            args = function(_, ctx)
+              local shiftwidth = vim.bo[ctx.buf].shiftwidth
+              local expandtab = vim.bo[ctx.buf].expandtab
               if not expandtab then shiftwidth = 0 end
               return { '-i', shiftwidth, '$FILENAME' }
             end,
@@ -88,9 +88,9 @@ vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
           },
           shfmt = {
             command = 'shfmt',
-            args = function()
-              local shiftwidth = vim.opt.shiftwidth:get()
-              local expandtab = vim.opt.expandtab:get()
+            args = function(_, ctx)
+              local shiftwidth = vim.bo[ctx.buf].shiftwidth
+              local expandtab = vim.bo[ctx.buf].expandtab
               if not expandtab then shiftwidth = 0 end
               return { '-i', shiftwidth }
             end,
@@ -101,8 +101,8 @@ vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
           sqlfluff = sql.formatter(cfg),
           stylua = {
             command = 'stylua',
-            args = function()
-              local has_root = root_file({ '.stylua.toml', 'stylua.toml' })
+            args = function(_, ctx)
+              local has_root = root_file({ '.stylua.toml', 'stylua.toml' }, ctx.buf)
               return has_root and { '--stdin-filepath', '$FILENAME', '--', '-' }
                 or { '--stdin-filepath', '$FILENAME', '--config-path', vim.fn.expand(cfg .. '/stylua.toml'), '--', '-' }
             end,
@@ -110,8 +110,8 @@ vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
           },
           taplo = {
             command = 'taplo',
-            args = function()
-              local has_root = root_file({ '.taplo.toml', 'taplo.toml' })
+            args = function(_, ctx)
+              local has_root = root_file({ '.taplo.toml', 'taplo.toml' }, ctx.buf)
               return has_root and { 'fmt', '--stdin-filepath', '$FILENAME', '-' }
                 or { 'fmt', '--stdin-filepath', '$FILENAME', '-', '--config', vim.fn.expand(cfg .. '/taplo.toml') }
             end,
@@ -143,6 +143,7 @@ vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
 
       vim.api.nvim_create_autocmd('BufWritePre', {
         callback = function(args)
+          if args.buf ~= vim.api.nvim_get_current_buf() then return end
           if vim.g.disable_autoformat or vim.b[args.buf].disable_autoformat or vim.b[args.buf].format_in_progress then return end
           if vim.bo[args.buf].buftype ~= '' or not vim.bo[args.buf].modifiable or vim.bo[args.buf].filetype == 'bigfile' then return end
 

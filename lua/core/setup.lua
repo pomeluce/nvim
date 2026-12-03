@@ -143,6 +143,23 @@ function PackUtils.run_build(name, build_cmd)
   local stamp = path .. '/.build_done'
   PackUtils.is_building[name] = true
 
+  if type(build_cmd) == 'function' then
+    vim.schedule(function()
+      pcall(packadd, name)
+      local ok, res, err = pcall(build_cmd, name, path)
+      PackUtils.is_building[name] = false
+      if not ok then
+        vim.notify('❌ ' .. name .. ' setup failed: ' .. tostring(res), vim.log.levels.ERROR)
+      elseif res == false then
+        if err then vim.notify_once(tostring(err), vim.log.levels.WARN) end
+      else
+        local f = io.open(stamp, 'w')
+        if f then f:close() end
+      end
+    end)
+    return
+  end
+
   -- 判断是否为 Neovim 内部命令 (以 : 开头)
   local is_vim_cmd = false
   local vim_cmd_str = ''
@@ -223,7 +240,7 @@ end
 ---@field enabled? boolean|fun():boolean 是否启用 (默认 true)
 ---@field loaded? boolean|fun():boolean 是否执行 config_fn (默认 true)
 ---@field deps? string[] 依赖插件名列表
----@field build_cmd? string|string[] 构建命令
+---@field build_cmd? string|string[]|fun(name: string, path: string): boolean|nil, string|nil 构建命令
 ---@param P PackUtils.PluginSpec
 ---@param config_fn? function 可选配置函数
 ---@return boolean loaded 插件是否已经完成本次加载配置
@@ -306,6 +323,7 @@ end
 ---@param spec PackUtils.PluginSpec
 ---@param config_fn? function
 function PackUtils.on_cmd(cmds, spec, config_fn)
+  ---@type string[]
   local cmd_list = type(cmds) == 'table' and cmds or { cmds }
   local plugin_name = PackUtils.get_name(spec.name)
   if PackUtils.disabled_specs and PackUtils.disabled_specs[plugin_name] then return end

@@ -31,8 +31,17 @@ vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
       vim.opt.foldenable = true
 
       local ufo = require('ufo')
+      local function safe_treesitter_folds(bufnr)
+        local ok, res = pcall(ufo.getFolds, bufnr, 'treesitter')
+        if ok then return res end
+        if type(res) == 'string' and res:match('UfoFallbackException') then error(res) end
+        local ft = vim.api.nvim_buf_is_valid(bufnr) and vim.bo[bufnr].filetype or ''
+        vim.notify_once(('Treesitter fold query failed for %s; falling back to indent (run :TSUpdate to sync parsers)'):format(ft ~= '' and ft or 'buffer'), vim.log.levels.WARN)
+        error('UfoFallbackException')
+      end
+
       ufo.setup({
-        provider_selector = function() return { 'treesitter', 'indent' } end,
+        provider_selector = function() return { safe_treesitter_folds, 'indent' } end,
         fold_virt_text_handler = fold_virt_text_handler,
       })
 
@@ -43,7 +52,7 @@ vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
         if not ufo.hasAttached(buf) then ufo.attach(buf) end
         if not ufo.hasAttached(buf) then return false end
 
-        local ok, ranges = pcall(ufo.getFolds, buf, 'treesitter')
+        local ok, ranges = pcall(safe_treesitter_folds, buf)
         if not ok then
           ok, ranges = pcall(ufo.getFolds, buf, 'indent')
         end
