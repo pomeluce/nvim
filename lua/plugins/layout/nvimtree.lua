@@ -72,6 +72,15 @@ local function setup_nvim_tree()
     respect_buf_cwd = true,
   })
 
+  api.events.subscribe(api.events.Event.TreePreOpen, function()
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if vim.api.nvim_win_get_config(win).relative == '' then
+        local buf = vim.api.nvim_win_get_buf(win)
+        if vim.bo[buf].buftype == '' then vim.wo[win].winfixwidth = false end
+      end
+    end
+  end)
+
   vim.api.nvim_create_autocmd('BufEnter', {
     group = vim.api.nvim_create_augroup('NvimTreeActiveFile', { clear = true }),
     callback = function()
