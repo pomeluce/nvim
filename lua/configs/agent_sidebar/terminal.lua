@@ -8,6 +8,9 @@ function M.register(entry) registry[entry.id] = entry end
 function M.visible(session)
   if not session.buf or not api.nvim_buf_is_valid(session.buf) then return end
   local tab = api.nvim_get_current_tabpage()
+  if session.win and api.nvim_win_is_valid(session.win) and api.nvim_win_get_tabpage(session.win) == tab and api.nvim_win_get_buf(session.win) == session.buf then
+    return session.win
+  end
   for _, win in ipairs(vim.fn.win_findbuf(session.buf)) do
     if api.nvim_win_get_tabpage(win) == tab then return win end
   end
@@ -34,7 +37,7 @@ local function set_winbar(win, adapter)
   if vim.wo[win].winbar ~= expr then vim.wo[win].winbar = expr end
 end
 
-local function configure_window(win, adapter)
+local function configure_window(win, adapter, lock_buf)
   local options = vim.wo[win]
   options.number = false
   options.relativenumber = false
@@ -44,6 +47,7 @@ local function configure_window(win, adapter)
   options.scrolloff = 0
   options.sidescrolloff = 0
   options.winfixwidth = true
+  options.winfixbuf = lock_buf ~= false
   set_winbar(win, adapter)
 end
 
@@ -56,8 +60,10 @@ end
 local function hide_window(session, win)
   local tab = api.nvim_win_get_tabpage(win)
   local previous = session.return_to[tab]
+  if session.win == win then session.win = nil end
   if win == api.nvim_get_current_win() and previous and api.nvim_win_is_valid(previous) then api.nvim_set_current_win(previous) end
   if not pcall(api.nvim_win_hide, win) then
+    vim.wo[win].winfixbuf = false
     vim.wo[win].winfixwidth = false
     vim.wo[win].winbar = ''
     api.nvim_win_set_buf(win, api.nvim_create_buf(true, false))
@@ -203,7 +209,7 @@ local function watch_terminal(adapter, session, buf)
     buffer = buf,
     callback = function()
       local win = api.nvim_get_current_win()
-      if session.job and api.nvim_win_get_buf(win) == buf then
+      if session.job and win == M.visible(session) and api.nvim_win_get_buf(win) == buf then
         configure_window(win, adapter)
         api.nvim_win_call(win, function() vim.cmd.startinsert() end)
       end
@@ -302,7 +308,10 @@ function M.show(adapter, session, config, focus, args)
   if session.buf and api.nvim_buf_is_valid(session.buf) and vim.bo[session.buf].buftype == 'terminal' and not session.job then
     local previous = session.buf
     session.buf = nil
-    if win then api.nvim_win_set_buf(win, buffer_for(adapter, session)) end
+    if win then
+      vim.wo[win].winfixbuf = false
+      api.nvim_win_set_buf(win, buffer_for(adapter, session))
+    end
     api.nvim_buf_delete(previous, { force = true })
   end
 
@@ -312,9 +321,10 @@ function M.show(adapter, session, config, focus, args)
     if session.job then
       local placeholder = api.nvim_create_buf(false, true)
       win = api.nvim_open_win(placeholder, false, { split = 'right', win = -1, width = width })
-      configure_window(win, adapter)
+      configure_window(win, adapter, false)
       vim.cmd.redraw()
       api.nvim_win_set_buf(win, buf)
+      vim.wo[win].winfixbuf = true
       if api.nvim_buf_is_valid(placeholder) then api.nvim_buf_delete(placeholder, { force = true }) end
     else
       win = api.nvim_open_win(buf, false, { split = 'right', win = -1, width = width })
@@ -324,6 +334,7 @@ function M.show(adapter, session, config, focus, args)
   else
     configure_window(win, adapter)
   end
+  session.win = win
   if not session.job then start(adapter, session, config, win, args) end
   refresh_view(session, false)
   if focus then
