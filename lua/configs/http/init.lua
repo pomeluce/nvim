@@ -2,6 +2,7 @@ local curl_import = require('configs.http.curl_import')
 local env = require('configs.http.env')
 local formatter = require('configs.http.formatter')
 local grpc = require('configs.http.grpc')
+local highlight = require('configs.http.highlight')
 local history = require('configs.http.history')
 local importers = require('configs.http.importers')
 local lsp = require('configs.http.lsp')
@@ -14,7 +15,7 @@ local ws = require('configs.http.ws')
 
 local M = {}
 
----@type { split: 'horizontal'|'vertical', focus_response: boolean, default_timeout: number, default_connect_timeout: number, max_format_bytes: integer, mask_private_inlay: boolean, format_xml: boolean, format_graphql: boolean, enable_lsp?: boolean }
+---@type { split: 'horizontal'|'vertical', focus_response: boolean, default_timeout: number, default_connect_timeout: number, max_format_bytes: integer, mask_private_inlay: boolean, format_xml: boolean, format_graphql: boolean, format_scripts: boolean, enable_lsp?: boolean }
 local defaults = {
   split = 'horizontal',
   focus_response = false,
@@ -24,6 +25,7 @@ local defaults = {
   mask_private_inlay = true,
   format_xml = true,
   format_graphql = true,
+  format_scripts = true,
   enable_lsp = nil,
 }
 
@@ -221,6 +223,8 @@ local function register_commands()
       indent_width = sw,
       format_xml = cfg.format_xml,
       format_graphql = cfg.format_graphql,
+      format_scripts = cfg.format_scripts,
+      buf_dir = env.get_paths(bufnr),
     })
     if not vim.deep_equal(formatted, lines) then
       local view = vim.fn.winsaveview()
@@ -260,11 +264,15 @@ end
 ---@param bufnr? integer
 function M.attach(bufnr)
   M.setup(cfg)
-  if is_lsp_enabled() then lsp.attach(bufnr, {
-    mask_private_inlay = cfg.mask_private_inlay,
-    format_xml = cfg.format_xml,
-    format_graphql = cfg.format_graphql,
-  }) end
+  highlight.attach(bufnr)
+  if is_lsp_enabled() then
+    lsp.attach(bufnr, {
+      mask_private_inlay = cfg.mask_private_inlay,
+      format_xml = cfg.format_xml,
+      format_graphql = cfg.format_graphql,
+      format_scripts = cfg.format_scripts,
+    })
+  end
 end
 
 return M
