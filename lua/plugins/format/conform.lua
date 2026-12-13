@@ -35,6 +35,7 @@ vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
           css = { 'prettierd' },
           dockerfile = { 'dockerfmt' },
           html = { 'prettierd' },
+          http = { 'http_fmt' },
           java = spotless.by_ft.java,
           javascript = { 'prettierd' },
           javascriptreact = { 'prettierd' },
@@ -74,6 +75,18 @@ vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
               local args = { '-assume-filename', '$FILENAME' }
               if not root_file({ '.clang-format', '_clang-format' }, ctx.buf) then vim.list_extend(args, { '-style=file:' .. vim.fn.expand(cfg .. '/java.clang-format') }) end
               return args
+            end,
+          },
+          http_fmt = {
+            format = function(_, ctx, lines, callback)
+              local sw = ctx.buf and vim.api.nvim_buf_is_valid(ctx.buf) and vim.bo[ctx.buf].shiftwidth or 2
+              if sw <= 0 then sw = 2 end
+              local ok, formatted = pcall(require('configs.http.formatter').format, lines, { indent_width = sw })
+              if not ok then
+                callback(tostring(formatted), nil)
+              else
+                callback(nil, formatted)
+              end
             end,
           },
           nixfmt = { command = 'nixfmt', args = {}, stdin = true },
