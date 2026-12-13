@@ -475,6 +475,12 @@ local function detect_body_kind(request, lang_override, body_lines, body_start_r
     end
   end
 
+  if request.method == 'WEBSOCKET' or request.method == 'GRPC' then
+    for _, line in ipairs(body_lines) do
+      if line:match('^===') then return 'raw', nil, nil end
+    end
+  end
+
   if request.method == 'GRAPHQL' or (content_type and content_type:find('graphql', 1, true)) then
     -- Detect optional trailing JSON variables block after a blank line
     local blank_idx = nil

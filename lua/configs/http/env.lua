@@ -317,6 +317,14 @@ local function collect_raw_vars(doc, bufnr, section_row)
     end
   end
 
+  -- 1b. Session global variables (from client.global / runtime)
+  local rt = package.loaded['configs.http.runtime']
+  if rt and rt.all_globals then
+    for k, v in pairs(rt.all_globals()) do
+      put(k, v, 'session global', false, nil)
+    end
+  end
+
   -- 2. http-client.private.env.json [active_env]
   local private_data = files.private_file and load_env_json(files.private_file) or nil
   local public_data = files.public_file and load_env_json(files.public_file) or nil
@@ -509,6 +517,54 @@ function M.auth_ids(bufnr)
   return ids
 end
 
+---@param val any
+---@param bufnr? integer
+---@return any
+local function expand_auth_val(val, bufnr)
+  if type(val) == 'string' then
+    if not val:find('{{', 1, true) then return val end
+    local raw_vars = collect_raw_vars(nil, bufnr)
+    return expand_value(val, raw_vars, bufnr, {}, 1)
+  elseif type(val) == 'table' then
+    local copy = {} ---@type table<any, any>
+    for k, v in pairs(val) do
+      copy[k] = expand_auth_val(v, bufnr)
+    end
+    return copy
+  end
+  return val
+end
+
+---Retrieve and merge an IntelliJ `Security.Auth.<id>` configuration across public/private env files.
+---@param bufnr? integer
+---@param auth_id string
+---@return table? config
+function M.get_auth_config(bufnr, auth_id)
+  local files = M.discover_files(bufnr)
+  local active_env = M.get_active_env(bufnr)
+  local merged = nil ---@type table?
+
+  -- Order from lowest to highest precedence: public[$shared] -> private[$shared] -> public[active] -> private[active]
+  local layers = {} ---@type { data?: table, key?: string }[]
+  local public_data = files.public_file and load_env_json(files.public_file) or nil
+  local private_data = files.private_file and load_env_json(files.private_file) or nil
+  if public_data then layers[#layers + 1] = { data = public_data, key = '$shared' } end
+  if private_data then layers[#layers + 1] = { data = private_data, key = '$shared' } end
+  if active_env and public_data then layers[#layers + 1] = { data = public_data, key = active_env } end
+  if active_env and private_data then layers[#layers + 1] = { data = private_data, key = active_env } end
+
+  for _, layer in ipairs(layers) do
+    local env_tbl = layer.data and layer.key and layer.data.envs[layer.key] or nil
+    if type(env_tbl) == 'table' and type(env_tbl.Security) == 'table' and type(env_tbl.Security.Auth) == 'table' then
+      local cfg = env_tbl.Security.Auth[auth_id]
+      if type(cfg) == 'table' then merged = vim.tbl_deep_extend('force', merged or {}, cfg) end
+    end
+  end
+
+  if not merged then return nil end
+  return expand_auth_val(merged, bufnr)
+end
+
 ---@param bufnr integer?
 ---@param on_change? fun(bufnr: integer)
 function M.select(bufnr, on_change)
@@ -565,7 +621,7 @@ function M.select(bufnr, on_change)
     if on_change then on_change(bufnr) end
   end
 
-  local snacks = _G.Snacks
+  local snacks = rawget(_G, 'Snacks')
   if snacks and snacks.picker and snacks.picker.pick then
     local picker_items = {}
     for idx, item in ipairs(items) do

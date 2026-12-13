@@ -95,6 +95,12 @@
             sqlfluff
             stylua
           ];
+
+          http = [
+            grpcurl
+            nodejs
+            websocat
+          ];
         };
     in
     flake-parts.lib.mkFlake { inherit inputs; } {
@@ -114,16 +120,13 @@
         }:
         let
           cfg = config.programs.akvim;
-          restLuaEnv = pkgs.luajit.withPackages (ps: [
-            ps.mimetypes
-            ps.xml2lua
-          ]);
           groups = mkPackageGroups pkgs pkgs.stdenv.hostPlatform.system;
           defaultPackages =
             groups.core
             ++ lib.optionals cfg.features.lsp.enable groups.lsp
             ++ lib.optionals cfg.features.dap.enable groups.dap
-            ++ lib.optionals cfg.features.formatters.enable groups.formatters;
+            ++ lib.optionals cfg.features.formatters.enable groups.formatters
+            ++ lib.optionals cfg.features.http.enable groups.http;
           getPname = p: p.pname or (builtins.head (lib.splitString "-" (lib.getName p)));
           extraPnames = map getPname cfg.extraPackages;
           filteredDefaults = lib.filter (p: !builtins.elem (getPname p) extraPnames) defaultPackages;
@@ -185,6 +188,11 @@
                     type = lib.types.bool;
                     default = cfg.profile == "full";
                     description = "Include bundled code formatters.";
+                  };
+                  http.enable = lib.mkOption {
+                    type = lib.types.bool;
+                    default = cfg.profile == "full";
+                    description = "Include HTTP client runtime tools (nodejs, websocat, grpcurl).";
                   };
                 };
               };
@@ -470,8 +478,6 @@
                 wrapRc = false;
                 extraLuaPackages = ps: [
                   ps.tomlua
-                  ps.mimetypes
-                  ps.xml2lua
                 ];
                 wrapperArgs =
                   lib.optionals (cfg.extraPackages ++ filteredDefaults != [ ]) [
@@ -482,10 +488,6 @@
                   ]
                   ++ [
                     # wrapRc = false skips the generated Lua dependency paths.
-                    "--prefix"
-                    "LUA_PATH"
-                    ";"
-                    "${restLuaEnv}/share/lua/5.1/?.lua;${restLuaEnv}/share/lua/5.1/?/init.lua;;"
                     "--suffix"
                     "LUA_CPATH"
                     ";"
@@ -522,10 +524,6 @@
         { pkgs, system, ... }:
         let
           pkgs' = pkgs.extend akpkgs.overlays.default;
-          restLuaEnv = pkgs'.luajit.withPackages (ps: [
-            ps.mimetypes
-            ps.xml2lua
-          ]);
           akvimPackage = pkgs.stdenvNoCC.mkDerivation {
             pname = "akiron-vim";
             version = "2026.06.28";
@@ -562,6 +560,7 @@
                 ++ groups.lsp
                 ++ groups.dap
                 ++ groups.formatters
+                ++ groups.http
                 ++ [
                   pkgs'.luajitPackages.luarocks
                   pkgs.nix
@@ -570,7 +569,6 @@
 
             shellHook = ''
               unset NVIM_APPNAME
-              export LUA_PATH="${restLuaEnv}/share/lua/5.1/?.lua;${restLuaEnv}/share/lua/5.1/?/init.lua;$LUA_PATH;;"
               export LUA_CPATH="${pkgs'.luajitPackages.tomlua}/lib/lua/5.1/?.so;$LUA_CPATH"
               if [ -z "$AKVIM_DEV_LINKED" ]; then
                 export AKVIM_DEV_LINKED=1
