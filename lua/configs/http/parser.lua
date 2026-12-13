@@ -88,6 +88,7 @@ local spec = require('configs.http.spec')
 ---@field start_row integer 0-indexed
 ---@field end_row integer 0-indexed
 ---@field lines string[]
+---@field unclosed? boolean
 ---@field file_path? string
 ---@field file_start_col? integer 0-indexed
 ---@field file_end_col? integer 0-indexed
@@ -384,6 +385,7 @@ local function consume_inline_script(lines, start_idx, prefix, phase)
     start_row = start_idx - 1,
     end_row = start_idx + #script_lines - 2,
     lines = script_lines,
+    unclosed = true,
   },
     idx,
     {
@@ -986,6 +988,17 @@ function M.context_at(doc, row, col)
         prefix = vim.trim(before),
         has_closing_braces = true,
       }
+    end
+  end
+
+  -- 1b. Inside inline script block (`< {% ... %}` / `> {% ... %}`): check before `{{` scan
+  -- so JS object literals containing `{{` are never misclassified as HTTP variables
+  if sec then
+    for _, s in ipairs(sec.pre_scripts) do
+      if s.kind == 'inline' and row >= s.start_row and row <= s.end_row then return { kind = 'script', section = sec, script = s, start_col = col, end_col = col, prefix = '' } end
+    end
+    for _, s in ipairs(sec.post_scripts) do
+      if s.kind == 'inline' and row >= s.start_row and row <= s.end_row then return { kind = 'script', section = sec, script = s, start_col = col, end_col = col, prefix = '' } end
     end
   end
 

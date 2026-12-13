@@ -2,6 +2,7 @@ local env = require('configs.http.env')
 local formatter = require('configs.http.formatter')
 local json_fmt = require('configs.http.json_fmt')
 local parser = require('configs.http.parser')
+local script_lsp = require('configs.http.script_lsp')
 local spec = require('configs.http.spec')
 
 local M = {}
@@ -19,6 +20,12 @@ local SEVERITY = {
 ---@field lines string[]
 ---@field doc HttpParser.Document
 ---@field dispatchers table
+---@field version integer
+---@field base_diags table[]
+---@field script_syntax_key string
+---@field script_syntax_diags table[]
+---@field syntax_timer? uv.uv_timer_t
+---@field syntax_proc? vim.SystemObj
 
 ---@type table<string, HttpLsp.DocState> uri -> doc state
 local docs = {}
@@ -28,6 +35,7 @@ local server_opts = {
   mask_private_inlay = true,
   format_xml = true,
   format_graphql = true,
+  format_scripts = true,
 }
 
 ---@param text string
@@ -222,21 +230,105 @@ local function compute_diagnostics(bufnr, doc)
     end
   end
 
+  -- 4. Inline script semantic diagnostics
+  vim.list_extend(diags, script_lsp.semantic_diagnostics(bufnr, doc))
+
   return diags
 end
 
 ---@param state HttpLsp.DocState
-local function publish_diagnostics(state)
-  if not state.dispatchers or not state.dispatchers.notification then return end
-  local diags = compute_diagnostics(state.bufnr, state.doc)
-  local uri = state.uri
-  local dispatchers = state.dispatchers
+local function cleanup_syntax_jobs(state)
+  if state.syntax_timer then
+    pcall(function()
+      state.syntax_timer:stop()
+      state.syntax_timer:close()
+    end)
+    state.syntax_timer = nil
+  end
+  if state.syntax_proc then
+    pcall(function() state.syntax_proc:kill(15) end)
+    state.syntax_proc = nil
+  end
+end
+
+---@param uri string
+---@param dispatchers table
+---@param list table[]
+local function send_diagnostics(uri, dispatchers, list)
+  if not dispatchers or not dispatchers.notification then return end
   vim.schedule(function()
+    if not docs[uri] then return end
     dispatchers.notification('textDocument/publishDiagnostics', {
       uri = uri,
-      diagnostics = diags,
+      diagnostics = list,
     })
   end)
+end
+
+---@param state HttpLsp.DocState
+---@param debounce_ms? integer
+local function publish_diagnostics(state, debounce_ms)
+  if not state.dispatchers or not state.dispatchers.notification then return end
+  local base_diags = compute_diagnostics(state.bufnr, state.doc)
+  state.base_diags = base_diags
+
+  local key = script_lsp.script_syntax_key(state.doc)
+  local uri = state.uri
+  local dispatchers = state.dispatchers
+
+  if key == '' then
+    cleanup_syntax_jobs(state)
+    state.script_syntax_key = ''
+    state.script_syntax_diags = {}
+    send_diagnostics(uri, dispatchers, base_diags)
+    return
+  end
+
+  if key == state.script_syntax_key then
+    cleanup_syntax_jobs(state)
+    local combined = vim.list_extend(vim.list_slice(base_diags), state.script_syntax_diags)
+    send_diagnostics(uri, dispatchers, combined)
+    return
+  end
+
+  -- Publish immediate base diagnostics while async V8 syntax check runs
+  send_diagnostics(uri, dispatchers, base_diags)
+  cleanup_syntax_jobs(state)
+
+  local expected_version = state.version
+  local expected_key = key
+
+  local function run_syntax_check()
+    if docs[uri] ~= state or state.version ~= expected_version then return end
+    state.syntax_proc = script_lsp.check_syntax_async(state.doc, function(syntax_diags)
+      state.syntax_proc = nil
+      if docs[uri] ~= state or state.version ~= expected_version then return end
+      state.script_syntax_key = expected_key
+      state.script_syntax_diags = syntax_diags
+      local combined = vim.list_extend(vim.list_slice(state.base_diags), syntax_diags)
+      send_diagnostics(uri, dispatchers, combined)
+    end)
+  end
+
+  local delay = debounce_ms or 0
+  if delay <= 0 then
+    run_syntax_check()
+  else
+    local timer = vim.uv.new_timer()
+    if timer then
+      state.syntax_timer = timer
+      timer:start(delay, 0, function()
+        pcall(function()
+          timer:stop()
+          timer:close()
+        end)
+        if state.syntax_timer == timer then state.syntax_timer = nil end
+        vim.schedule(run_syntax_check)
+      end)
+    else
+      run_syntax_check()
+    end
+  end
 end
 
 ---@param state HttpLsp.DocState
@@ -265,6 +357,8 @@ local function complete(state, row, col)
       },
     }
   end
+
+  if ctx.kind == 'script' and ctx.script then return script_lsp.complete(state.doc, state.bufnr, row, col, ctx.section, ctx.script) end
 
   if ctx.kind == 'variable' then
     local suffix = ctx.has_closing_braces and '' or '}}'
@@ -419,6 +513,8 @@ end
 local function hover(state, row, col)
   local ctx = parser.context_at(state.doc, row, col)
 
+  if ctx.kind == 'script' and ctx.script then return script_lsp.hover(state.doc, state.bufnr, row, col, ctx.section, ctx.script) end
+
   if ctx.kind == 'variable' and ctx.ref then
     local ref = ctx.ref
     if ref.kind == 'dynamic' then
@@ -537,6 +633,8 @@ local function definition(state, row, col)
     }
   end
 
+  if ctx.kind == 'script' and ctx.script then return script_lsp.definition(state.doc, state.bufnr, state.uri, row, col, ctx.section, ctx.script) end
+
   if ctx.kind == 'variable' and ctx.ref then
     local ref = ctx.ref
     if ref.kind == 'request_ref' and ref.req_name then
@@ -558,6 +656,8 @@ local function definition(state, row, col)
       end
       local resolved = env.resolve(state.doc, state.bufnr, ref.name, row)
       if resolved and resolved.location then return make_loc(resolved.location.file, resolved.location.row, resolved.location.col) end
+      local script_loc = script_lsp.find_script_var_def(state.doc, ref.name, sec and sec.index or nil)
+      if script_loc then return make_loc(vim.uri_to_fname(state.uri), script_loc.row, script_loc.col, script_loc.end_col) end
     elseif ref.kind == 'dynamic' and ref.name:match('^%$dotenv%.') then
       local resolved = env.resolve(state.doc, state.bufnr, ref.name, row)
       if resolved and resolved.location then return make_loc(resolved.location.file, resolved.location.row, resolved.location.col) end
@@ -580,15 +680,25 @@ local function definition(state, row, col)
 end
 
 ---@param state HttpLsp.DocState
+---@param row integer
+---@param col integer
+---@return table?
+local function signature_help(state, row, col)
+  local ctx = parser.context_at(state.doc, row, col)
+  if ctx.kind == 'script' and ctx.script then return script_lsp.signature_help(state.doc, row, col, ctx.script) end
+  return nil
+end
+
+---@param state HttpLsp.DocState
 ---@return table[]
 local function document_symbols(state)
   local symbols = {} ---@type table[]
   local lines = state.doc.lines
 
   for _, sec in ipairs(state.doc.sections) do
-    local var_children = {} ---@type table[]
+    local children = {} ---@type table[]
     for _, v in ipairs(sec.vars) do
-      var_children[#var_children + 1] = {
+      children[#children + 1] = {
         name = '@' .. v.name,
         detail = v.value,
         kind = 13, -- Variable
@@ -601,6 +711,12 @@ local function document_symbols(state)
           ['end'] = { line = v.row, character = v.name_end_col },
         },
       }
+    end
+    for _, ps in ipairs(sec.pre_scripts) do
+      vim.list_extend(children, script_lsp.extract_test_symbols(ps, lines))
+    end
+    for _, ps in ipairs(sec.post_scripts) do
+      vim.list_extend(children, script_lsp.extract_test_symbols(ps, lines))
     end
 
     local sec_req = sec.request
@@ -623,10 +739,10 @@ local function document_symbols(state)
           start = { line = sel_row, character = 0 },
           ['end'] = { line = sel_row, character = sel_line_len },
         },
-        children = var_children,
+        children = children,
       }
     else
-      for _, vc in ipairs(var_children) do
+      for _, vc in ipairs(children) do
         symbols[#symbols + 1] = vc
       end
     end
@@ -751,10 +867,13 @@ end
 ---@return table[]
 local function format_document(state, params)
   local tab_size = (params.options and params.options.tabSize and params.options.tabSize > 0) and params.options.tabSize or 2
+  local buf_dir = env.get_paths(state.bufnr)
   local formatted = formatter.format(state.lines, {
     indent_width = tab_size,
     format_xml = server_opts.format_xml,
     format_graphql = server_opts.format_graphql,
+    format_scripts = server_opts.format_scripts,
+    buf_dir = buf_dir,
   })
 
   if vim.deep_equal(formatted, state.lines) then return {} end
@@ -778,17 +897,24 @@ local function create_server(dispatchers)
   local closing = false
   local req_id = 0
 
-  local function update_doc(uri, lines)
+  local function update_doc(uri, lines, debounce_ms)
     local bufnr = resolve_bufnr(uri)
+    local prev = docs[uri]
     local state = {
       uri = uri,
       bufnr = bufnr,
       lines = lines,
       doc = parser.parse(lines),
       dispatchers = dispatchers,
+      version = (prev and prev.version or 0) + 1,
+      base_diags = {},
+      script_syntax_key = prev and prev.script_syntax_key or '',
+      script_syntax_diags = prev and prev.script_syntax_diags or {},
+      syntax_timer = prev and prev.syntax_timer or nil,
+      syntax_proc = prev and prev.syntax_proc or nil,
     }
     docs[uri] = state
-    publish_diagnostics(state)
+    publish_diagnostics(state, debounce_ms)
   end
 
   return {
@@ -804,7 +930,10 @@ local function create_server(dispatchers)
             textDocumentSync = 1, -- Full sync
             completionProvider = {
               resolveProvider = false,
-              triggerCharacters = { '{', '$', '@', ':', ' ', '.', '#', '<', '>' },
+              triggerCharacters = { '{', '$', '@', ':', ' ', '.', '#', '<', '>', "'", '"' },
+            },
+            signatureHelpProvider = {
+              triggerCharacters = { '(', ',' },
             },
             hoverProvider = true,
             definitionProvider = true,
@@ -824,6 +953,12 @@ local function create_server(dispatchers)
         else
           local pos = params.position
           resp_res = { isIncomplete = false, items = complete(state, pos.line, pos.character) }
+        end
+      elseif method == 'textDocument/signatureHelp' then
+        local state = params.textDocument and docs[params.textDocument.uri]
+        if state then
+          local pos = params.position
+          resp_res = signature_help(state, pos.line, pos.character)
         end
       elseif method == 'textDocument/hover' then
         local state = params.textDocument and docs[params.textDocument.uri]
@@ -861,19 +996,24 @@ local function create_server(dispatchers)
 
     notify = function(method, params)
       if method == 'textDocument/didOpen' and params.textDocument then
-        update_doc(params.textDocument.uri, split_lines(params.textDocument.text or ''))
+        update_doc(params.textDocument.uri, split_lines(params.textDocument.text or ''), 0)
       elseif method == 'textDocument/didChange' and params.textDocument and params.contentChanges and params.contentChanges[1] then
-        update_doc(params.textDocument.uri, split_lines(params.contentChanges[1].text or ''))
+        update_doc(params.textDocument.uri, split_lines(params.contentChanges[1].text or ''), 200)
       elseif method == 'textDocument/didSave' and params.textDocument then
         local state = docs[params.textDocument.uri]
         if state and vim.api.nvim_buf_is_valid(state.bufnr) then
           local lines = vim.api.nvim_buf_get_lines(state.bufnr, 0, -1, false)
-          update_doc(params.textDocument.uri, lines)
+          update_doc(params.textDocument.uri, lines, 0)
         end
       elseif method == 'textDocument/didClose' and params.textDocument then
+        local closed = docs[params.textDocument.uri]
+        if closed then cleanup_syntax_jobs(closed) end
         docs[params.textDocument.uri] = nil
       elseif method == 'exit' then
         closing = true
+        for _, st in pairs(docs) do
+          cleanup_syntax_jobs(st)
+        end
         if dispatchers.on_exit then dispatchers.on_exit(0, 0) end
       end
       return true
@@ -883,6 +1023,9 @@ local function create_server(dispatchers)
 
     terminate = function()
       closing = true
+      for _, st in pairs(docs) do
+        cleanup_syntax_jobs(st)
+      end
       if dispatchers.on_exit then dispatchers.on_exit(0, 0) end
     end,
   }
@@ -914,9 +1057,10 @@ end
 local function refresh_buf(target_buf, state)
   if not vim.api.nvim_buf_is_valid(target_buf) then return end
   if state then
+    state.version = state.version + 1
     state.lines = vim.api.nvim_buf_get_lines(target_buf, 0, -1, false)
     state.doc = parser.parse(state.lines)
-    publish_diagnostics(state)
+    publish_diagnostics(state, 0)
   end
   if vim.lsp.inlay_hint and vim.lsp.inlay_hint.is_enabled({ bufnr = target_buf }) then
     vim.lsp.inlay_hint.enable(false, { bufnr = target_buf })
