@@ -43,7 +43,7 @@
             unzip
             luajitPackages.jsregexp
             luajitPackages.tomlua
-          ] ++ pkgs.lib.optionals stdenv.isLinux [ wl-clipboard ];
+          ] ++ pkgs.lib.optionals stdenv.hostPlatform.isLinux [ wl-clipboard ];
 
           lsp = [
             bash-language-server
