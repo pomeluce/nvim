@@ -96,7 +96,7 @@
             stylua
           ];
 
-          http = [
+          tools = [
             grpcurl
             nodejs
             websocat
@@ -126,7 +126,7 @@
             ++ lib.optionals cfg.features.lsp.enable groups.lsp
             ++ lib.optionals cfg.features.dap.enable groups.dap
             ++ lib.optionals cfg.features.formatters.enable groups.formatters
-            ++ lib.optionals cfg.features.http.enable groups.http;
+            ++ lib.optionals (cfg.profile == "full") groups.tools;
           getPname = p: p.pname or (builtins.head (lib.splitString "-" (lib.getName p)));
           extraPnames = map getPname cfg.extraPackages;
           filteredDefaults = lib.filter (p: !builtins.elem (getPname p) extraPnames) defaultPackages;
@@ -168,7 +168,7 @@
                 "minimal"
               ];
               default = "full";
-              description = "Dependency profile preset ('full' includes LSP/DAP/formatters; 'minimal' keeps only core tools and C compiler).";
+              description = "Dependency profile preset ('full' includes LSP/DAP/formatters and dev tools; 'minimal' keeps only core tools and C compiler).";
             };
 
             features = lib.mkOption {
@@ -188,11 +188,6 @@
                     type = lib.types.bool;
                     default = cfg.profile == "full";
                     description = "Include bundled code formatters.";
-                  };
-                  http.enable = lib.mkOption {
-                    type = lib.types.bool;
-                    default = cfg.profile == "full";
-                    description = "Include HTTP client runtime tools (nodejs, websocat, grpcurl).";
                   };
                 };
               };
@@ -526,7 +521,7 @@
           pkgs' = pkgs.extend akpkgs.overlays.default;
           akvimPackage = pkgs.stdenvNoCC.mkDerivation {
             pname = "akiron-vim";
-            version = "2026.06.28";
+            version = "2026.12.13";
             src = self;
 
             dontConfigure = true;
@@ -560,7 +555,7 @@
                 ++ groups.lsp
                 ++ groups.dap
                 ++ groups.formatters
-                ++ groups.http
+                ++ groups.tools
                 ++ [
                   pkgs'.luajitPackages.luarocks
                   pkgs.nix
