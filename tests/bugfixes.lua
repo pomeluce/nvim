@@ -80,7 +80,7 @@ end
 
 -- 2. tabufs multi-tab closing and tabpage handle handling
 do
-  local tabufs = require('configs.tabufs')
+  local tabufs = require('extensions.tabufs')
   local first_tab = vim.api.nvim_get_current_tabpage()
 
   -- Create tab 2 and tab 3, then close tab 2 so handles diverge from 1..N tab numbers
@@ -210,7 +210,7 @@ do
     end,
   }
 
-  local ok_sl, mod_or_err = pcall(function() return assert(loadfile('./lua/configs/statusline.lua'))() end)
+  local ok_sl, mod_or_err = pcall(function() return assert(loadfile('./lua/configs/heirline/statusline.lua'))() end)
   vim.api.nvim_create_autocmd = orig_create_autocmd
   assert(ok_sl, mod_or_err)
   assert(type(progress_cb) == 'function', 'statusline must register LspProgress callback')

@@ -2,7 +2,7 @@ local root = vim.fs.dirname(vim.fs.dirname(vim.fs.abspath(debug.getinfo(1, 'S').
 vim.opt.rtp:prepend(root)
 dofile(root .. '/lua/plugins/edit/codex.lua')
 
-require('configs.codex').setup({
+require('extensions.agent_sidebar.codex').setup({
   codex_cmd = vim.fn.exepath('sh'),
   codex_args = { '-c', 'printf "0123456789012345678901234567890123456789\\n"; IFS= read -r input' },
 })

@@ -25,14 +25,14 @@ local original_get_clients = vim.lsp.get_clients
 vim.lsp.get_clients = function() return { client } end
 
 local selected_items
-package.loaded['configs.java.picker'] = {
+package.loaded['extensions.java.picker'] = {
   select = function(items, options)
     assert(options.multiple, 'JavaRunMain must allow selecting multiple targets')
     selected_items = items
   end,
 }
 
-local runner = require('configs.java.runner').new('/workspace', {}, true)
+local runner = require('extensions.java.runner').new('/workspace', {}, true)
 runner:start()
 assert(vim.wait(1000, function() return selected_items ~= nil end), 'Main selector was not opened')
 

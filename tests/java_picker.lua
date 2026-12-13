@@ -3,7 +3,7 @@ vim.opt.rtp:prepend(vim.fn.getcwd())
 local options
 ---@type any
 _G.Snacks = { picker = function(config) options = config end }
-local Picker = require('configs.java.picker')
+local Picker = require('extensions.java.picker')
 local items = { { label = 'one' }, { label = 'two' }, { label = 'three' } }
 local result, callbacks = nil, 0
 local function open()

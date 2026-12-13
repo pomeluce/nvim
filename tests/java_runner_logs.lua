@@ -8,8 +8,8 @@ package.loaded.jdtls = setmetatable({}, {
   end,
 })
 
-local runner = require('configs.java.runner').new('/tmp', {}, false)
-require('configs.java.actions').attach(vim.api.nvim_get_current_buf(), { runner = runner })
+local runner = require('extensions.java.runner').new('/tmp', {}, false)
+require('extensions.java.actions').attach(vim.api.nvim_get_current_buf(), { runner = runner })
 
 local function resize_handlers() return #vim.api.nvim_get_autocmds({ event = 'WinResized' }) + #vim.api.nvim_get_autocmds({ event = 'VimResized' }) end
 local initial_resize_handlers = resize_handlers()

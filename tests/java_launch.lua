@@ -1,6 +1,6 @@
 package.path = './lua/?.lua;./lua/?/init.lua;' .. package.path
 vim.opt.rtp:prepend(vim.fn.getcwd())
-local Launch = require('configs.java.launch')
+local Launch = require('extensions.java.launch')
 
 local cases = {
   { [[start --name "demo service" '' "" foo\ bar]], { 'start', '--name', 'demo service', '', '', 'foo bar' } },

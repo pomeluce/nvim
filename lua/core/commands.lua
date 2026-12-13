@@ -89,5 +89,5 @@ register('CopyHighlighted', function(opts)
   if opts.range > 0 then
     s, e = opts.line1, opts.line2
   end
-  require('configs.hlyank').copy({ start_row = s, end_row = e })
+  require('extensions.hlyank').copy({ start_row = s, end_row = e })
 end, { range = true, desc = 'copy highlighted code (rich HTML) to clipboard' })

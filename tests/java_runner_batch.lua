@@ -2,7 +2,7 @@ package.path = './lua/?.lua;./lua/?/init.lua;' .. package.path
 vim.opt.rtp:prepend(vim.fn.getcwd())
 local calls, pending, discoveries, selections, notifications = {}, {}, {}, {}, {}
 local cancelled = 0
-package.loaded['configs.java.prepare'] = {
+package.loaded['extensions.java.prepare'] = {
   new = function()
     return {
       discover = function(_, _, callback) discoveries[#discoveries + 1] = callback end,
@@ -14,14 +14,14 @@ package.loaded['configs.java.prepare'] = {
     }
   end,
 }
-package.loaded['configs.java.picker'] = {
+package.loaded['extensions.java.picker'] = {
   select = function(items, options, callback) selections[#selections + 1] = { items = items, options = options, callback = callback } end,
 }
 vim.notify = function(message) notifications[#notifications + 1] = message end
 local root = vim.fn.tempname()
 vim.fn.mkdir(root .. '/.nvim', 'p')
 vim.fn.writefile({ "return { mainClass = { ['example.A'] = { args = {'start'} }, ['example.B'] = { args = {'queued-default'} } } }" }, root .. '/.nvim/java-launch.lua')
-local runner = require('configs.java.runner').new(root, {}, true)
+local runner = require('extensions.java.runner').new(root, {}, true)
 local launched = {}
 function runner:run(config)
   launched[#launched + 1] = config
@@ -90,7 +90,7 @@ input_callback('')
 wait_calls(8)
 assert(vim.deep_equal(calls[8].config.args, {}))
 pending[8](nil, calls[8].config)
-assert(require('configs.java.launch').new(root):arguments(a)[1] == 'stop')
+assert(require('extensions.java.launch').new(root):arguments(a)[1] == 'stop')
 runner:start(true)
 discoveries[3](nil, { a })
 selections[3].callback({ a })
@@ -128,6 +128,6 @@ input_callback([[init --name "debug service" ""]])
 wait_calls(10)
 pending[10](nil, calls[10].config)
 assert(vim.deep_equal(debug_config.args, { 'init', '--name', 'debug service', '' }), 'Debug must receive the same parsed program arguments as Run')
-assert(require('configs.java.launch').new(root):arguments(a)[1] == 'stop', 'temporary Debug args must not change defaults')
+assert(require('extensions.java.launch').new(root):arguments(a)[1] == 'stop', 'temporary Debug args must not change defaults')
 vim.fn.delete(root, 'rf')
 print('java runner batch tests passed')

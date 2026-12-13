@@ -116,7 +116,7 @@ vim.api.nvim_create_autocmd('TermOpen', {
   end,
 })
 
--- 创建文件添加文件头信息（延迟加载 configs.header）
+-- 创建文件添加文件头信息（延迟加载 extensions.header）
 local header_filetypes = {
   python = true,
   lua = true,
@@ -145,7 +145,7 @@ vim.api.nvim_create_autocmd('FileType', {
     if not header_filetypes[args.match] then return end
     if vim.bo[args.buf].buftype ~= '' then return end
     local lines = vim.api.nvim_buf_get_lines(args.buf, 0, 2, false)
-    if #lines == 1 and lines[1] == '' then require('configs.header').callback(args) end
+    if #lines == 1 and lines[1] == '' then require('extensions.header').callback(args) end
   end,
 })
 

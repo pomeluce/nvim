@@ -8,7 +8,7 @@ local function setup_toggleterm()
 
   require('toggleterm').setup(opts)
 
-  local term = require('configs.terminal')
+  local term = require('extensions.terminal')
   -- 覆盖插件自带 :TermNew, 纳入 tab 系统(:ToggleTerm 保持原义)
   vim.api.nvim_create_user_command('TermNew', function() term.new_tab() end, { nargs = 0, desc = 'New terminal tab' })
   vim.api.nvim_create_user_command('TermRename', function(o) term.rename_tab(o.args) end, { nargs = '*', desc = 'Rename current terminal tab' })
@@ -19,7 +19,7 @@ local cmds = { 'ToggleTerm', 'TermNew', 'TermRename', 'TermSelect' }
 local plugin_spec = { id = 'toggleterm.nvim', name = 'toggleterm.nvim' }
 
 local function ensure_loaded()
-  if PackUtils.load(plugin_spec, setup_toggleterm) then return require('configs.terminal') end
+  if PackUtils.load(plugin_spec, setup_toggleterm) then return require('extensions.terminal') end
 end
 
 PackUtils.on_cmd(cmds, plugin_spec, setup_toggleterm)

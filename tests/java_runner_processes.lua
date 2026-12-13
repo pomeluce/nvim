@@ -4,7 +4,7 @@ vim.o.columns = 180
 vim.o.lines = 35
 local selections = {}
 local preparations = {}
-package.loaded['configs.java.prepare'] = {
+package.loaded['extensions.java.prepare'] = {
   new = function()
     return {
       prepare = function(_, target, _, callback) preparations[#preparations + 1] = { target = target, callback = callback } end,
@@ -12,7 +12,7 @@ package.loaded['configs.java.prepare'] = {
     }
   end,
 }
-package.loaded['configs.java.picker'] = {
+package.loaded['extensions.java.picker'] = {
   select = function(items, _, callback) selections[#selections + 1] = { items = items, callback = callback } end,
 }
 local root = vim.fn.tempname() .. ' java services'
@@ -32,8 +32,8 @@ vim.fn.writefile({
 }, root .. '/Fixture.java')
 local compiled = vim.system({ 'javac', '-d', root, root .. '/Fixture.java' }, { text = true }):wait()
 assert(compiled.code == 0, compiled.stderr)
-local runner = require('configs.java.runner').new(root, {}, true)
-local other = require('configs.java.runner').new(root .. '/other', {}, true)
+local runner = require('extensions.java.runner').new(root, {}, true)
+local other = require('extensions.java.runner').new(root .. '/other', {}, true)
 local function config(args) return { mainClass = 'Fixture', projectName = 'fixture', args = args, javaExec = vim.fn.exepath('java'), classPaths = { root }, cwd = root } end
 local function text(run) return table.concat(vim.api.nvim_buf_get_lines(run.buf, 0, -1, false), '\n') end
 local function await(predicate, message) assert(vim.wait(5000, predicate, 10), message) end

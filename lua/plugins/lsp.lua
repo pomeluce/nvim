@@ -63,7 +63,7 @@ local function init_lsp_globals()
 end
 
 local function setup_reference_highlight(bufnr)
-  local hlword = require('configs.hlword')
+  local hlword = require('extensions.hlword')
   vim.api.nvim_clear_autocmds({ group = highlight_group, buffer = bufnr })
 
   vim.api.nvim_create_autocmd({ 'CursorHold', 'CursorHoldI' }, {

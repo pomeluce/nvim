@@ -1,5 +1,5 @@
 local function get_agy()
-  local agy = require('configs.agy')
+  local agy = require('extensions.agent_sidebar.agy')
   if not agy.is_configured() then agy.setup({
     agy_cmd = vim.fn.exepath('agy') ~= '' and vim.fn.exepath('agy') or 'agy',
     split_width_percentage = 0.40,

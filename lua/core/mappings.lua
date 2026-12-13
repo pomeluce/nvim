@@ -47,7 +47,7 @@ map('n', '<c-j>', '<c-w>j', { desc = 'Jump to bottom window' })
 
 -- 调整窗口尺寸
 map('n', '<leader>w=', '<c-w>=', { desc = 'Resize all window same size' })
-require('configs.resize').setup({
+require('extensions.resize').setup({
   timeout = 500,
   step = 10,
   mappings = {
@@ -97,7 +97,7 @@ map('v', '<leader>y', function()
   -- 否则在回调执行时仍处于可视模式,首次触发 '< / '> 可能是
   -- 陈旧/未设置状态(返回 0), 导致 copy() 收到空范围并报"范围为空".
   vim.cmd('normal! \27')
-  require('configs.hlyank').copy({
+  require('extensions.hlyank').copy({
     start_row = vim.fn.line("'<"),
     end_row = vim.fn.line("'>"),
   })

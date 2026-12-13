@@ -3,11 +3,11 @@ vim.api.nvim_create_autocmd('UIEnter', {
   callback = function()
     PackUtils.load({ name = 'heirline.nvim' }, function()
       local map = vim.keymap.set
-      local tabuf = require('configs.tabufs')
+      local tabuf = require('extensions.tabufs')
 
       require('heirline').setup({
-        statusline = require('configs.statusline'),
-        tabline = require('configs.tabline'),
+        statusline = require('configs.heirline.statusline'),
+        tabline = require('configs.heirline.tabline'),
       })
       vim.o.showtabline = 2
       vim.api.nvim_create_autocmd('FileType', {

@@ -68,7 +68,7 @@ local function await(callback)
   return result
 end
 
-local prepare = require('configs.java.prepare').new('/workspace', { { name = 'JavaSE-1.8', path = '/jdk8', default = true } })
+local prepare = require('extensions.java.prepare').new('/workspace', { { name = 'JavaSE-1.8', path = '/jdk8', default = true } })
 
 local discovered = await(function(done) prepare:discover(0, done) end)
 assert(not discovered.err)
@@ -106,10 +106,10 @@ vim.fn.writefile({ 'class ProjectRuntimeApplication {}' }, java_file)
 local java_buf = vim.api.nvim_create_buf(false, true)
 vim.api.nvim_buf_set_name(java_buf, java_file)
 local project_runtimes = { { name = 'JavaSE-1.8', path = '/jdk8', default = true } }
-local runtime = require('configs.java.runtime')
+local runtime = require('extensions.java.runtime')
 assert(runtime.buffer_version(java_buf) == '8', 'project Java version fixture was not detected')
 assert(runtime.java_home(project_runtimes, '8') == '/jdk8', 'Java 8 runtime alias was not mapped')
-local project_prepare = require('configs.java.prepare').new(project_root, project_runtimes)
+local project_prepare = require('extensions.java.prepare').new(project_root, project_runtimes)
 local project_runtime = await(
   function(done) project_prepare:prepare({ mainClass = 'example.ProjectRuntimeApplication', projectName = 'project', cwd = project_root }, java_buf, done) end
 )
