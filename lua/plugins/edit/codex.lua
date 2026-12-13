@@ -1,5 +1,5 @@
 local function get_codex()
-  local codex = require('configs.codex')
+  local codex = require('extensions.agent_sidebar.codex')
   if not codex.is_configured() then codex.setup({
     codex_cmd = vim.fn.exepath('codex') ~= '' and vim.fn.exepath('codex') or 'codex',
     split_width_percentage = 0.40,

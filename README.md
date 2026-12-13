@@ -25,6 +25,8 @@
 - **搜索** — Snacks picker（文件 / Grep / 符号 / 诊断 / TODO）
 - **编辑增强** — Flash 跳转、nvim-surround 环绕、ts-comments 注释、switch 转换
 
+> 内置自研扩展插件（HTTP 客户端、Java 运行器、多标签浮动终端、Codex/Antigravity 侧边栏、自动文件头、富文本复制、Tab 级 Buffer 管理、TS 块注释、窗口缩放子模式等）的详细说明与全部快捷键见 [docs/extensions.md](./docs/extensions.md)。
+
 ## 快速开始
 
 ```shell
@@ -376,90 +378,9 @@ default = true   # 标记为默认运行时
 
 ### Header 文件头模板
 
-文件头模板由 `lua/configs/header.lua` 自动管理，新文件创建时自动插入。
+新建空文件时由 [`lua/extensions/header.lua`](./lua/extensions/header.lua) 自动插入对应语言的文件头（支持 14 种内置模板、`{PACKAGE}` 自动推导、以及 `settings.toml` 的 `[header.tmpl]` 与 `[header.env]` 覆盖）。
 
-**内置模板（14 种语言）：**
-
-| 文件类型     | 模板语言                                    |
-| ------------ | ------------------------------------------- |
-| `python`     | Python docstring                            |
-| `lua`        | `--` 行注释                                 |
-| `javascript` | `/** */` 块注释 (JSX/TSX 也适用)            |
-| `java`       | Javadoc 风格，含 `package` / `public class` |
-| `kotlin`     | Javadoc 风格，含 `package` / `class`        |
-| `scala`      | Javadoc 风格，含 `package` / `class`        |
-| `go`         | `//` 行注释，含 `package`                   |
-| `csharp`     | `///` XML 注释，含 `namespace` / `class`    |
-| `c`          | `/* */` 块注释 (C++ 也适用)                 |
-| `rust`       | 版权行 + `//!` 模块摘要 (clap 风格)         |
-| `ruby`       | `#` 行注释                                  |
-| `bash`       | `#` 行注释 (sh/zsh 也适用)                  |
-| `swift`      | `//` 行注释                                 |
-| `zig`        | `//` 行注释                                 |
-
-**ft_map 别名：** 以下文件类型自动映射到同名模板，无需单独配置：
-
-| 原始文件类型      | 映射到       |
-| ----------------- | ------------ |
-| `typescript`      | `javascript` |
-| `javascriptreact` | `javascript` |
-| `typescriptreact` | `javascript` |
-| `cpp`             | `c`          |
-| `sh`              | `bash`       |
-| `zsh`             | `bash`       |
-
-**支持的占位符：**
-
-| 占位符        | 说明                                                      |
-| ------------- | --------------------------------------------------------- |
-| `{USER}`      | 作者名, 优先级: `header.env.USER` > `$USER` / `$USERNAME` |
-| `{DATE}`      | 文件创建日期，默认格式 `%Y-%m-%d`                         |
-| `{TIME}`      | 文件创建时间，默认格式 `%H:%M:%S`                         |
-| `{DATE:fmt}`  | 自定义日期格式，如 `{DATE:%Y/%m/%d}`                      |
-| `{TIME:fmt}`  | 自定义时间格式，如 `{TIME:%H:%M}`                         |
-| `{FILE_NAME}` | 文件名（不含扩展名）                                      |
-| `{CLASS}`     | 类名（默认同文件名，Java/Kotlin/Scala/C# 模板使用）       |
-| `{PACKAGE}`   | 根据文件路径自动推导的包名/命名空间（为空时整行删除）     |
-
-**Package 自动推导：** Java/Kotlin/Scala/Go/C# 文件根据文件路径自动推导 `package` / `namespace`：
-
-| 语言   | 项目标记文件                           | 源码目录          |
-| ------ | -------------------------------------- | ----------------- |
-| Java   | `pom.xml`, `build.gradle`              | `src/main/java`   |
-| Kotlin | `pom.xml`, `build.gradle(.kts)`        | `src/main/kotlin` |
-| Scala  | `pom.xml`, `build.gradle`, `build.sbt` | `src/main/scala`  |
-| Go     | `go.mod`                               | `.`               |
-| C#     | `*.csproj`, `*.sln`                    | `.`               |
-
-**自定义模板：** 在 `settings.toml` 中添加 `[header.tmpl]` 节覆盖任意语言模板：
-
-```toml
-[header.tmpl]
-python = '''\
-# custom header
-# author: {USER}
-# description: (TODO)
-'''
-javascript = '''\
-/**
- * custom header
- * @author {USER}
- */
-'''
-```
-
-不存在的语言会自动忽略。只覆盖需要修改的模板即可，其余继续使用内置默认值。
-
-**占位符变量覆盖 (`header.env`)：** 模板里的 `{USER}` 默认读取系统用户名。若需指定固定作者名（而非当前系统用户），在 `[header.env]` 中覆盖即可，模板照常使用 `{USER}` 占位符，无需逐个硬编码：
-
-```toml
-[header.env]
-USER = "tom"
-```
-
-`header.env` 是通用的占位符变量表，优先级高于内置来源（环境变量等）。除覆盖 `{USER}` 等内置占位符外，也可扩展自定义占位符 —— 在模板里写 `{COMPANY}`，再在 `[header.env]` 中定义 `COMPANY = "..."` 即可自动替换。
-
-**不再需要手写 tmpl 文件。** 旧版 `tmpls/` 目录可清理。
+详细模板清单、占位符与配置示例见 [docs/extensions.md — 文件头自动模板](./docs/extensions.md#5-文件头自动模板)。
 
 ## SQL 格式化
 
@@ -498,27 +419,45 @@ SQLFluff 可以用 PostgreSQL dialect 解析 `DO $$ ... $$`，但会把 dollar-q
 ```
 ~/.config/nvim/
 ├── after/
-│   ├── ftplugin/java.lua   # Java 文件类型插件
-│   ├── lsp/jdtls.lua       # jdtls LSP 配置
+│   ├── ftplugin/           # 按文件类型加载（java, markdown, rest_nvim_result）
+│   ├── lsp/                # 原生 vim.lsp.config 服务器配置
 │   └── plugin/lsp.lua      # LSP 服务器启用
+├── docs/
+│   ├── adr/                # 架构决策记录
+│   └── extensions.md       # 自研内置扩展功能说明
 ├── lua/
-│   ├── configs/
+│   ├── configs/            # 纯静态配置与第三方插件声明配置
 │   │   ├── adapters/       # DAP 调试适配器（cpp, node）
+│   │   ├── fmt/            # 外部格式化工具配置文件
+│   │   ├── heirline/       # 状态栏与标签栏组件配置（statusline, tabline）
+│   │   └── lsp-servers.lua # LSP 服务器清单
+│   ├── extensions/         # 自研内置扩展模块（详细说明见 docs/extensions.md）
+│   │   ├── agent_sidebar/  # 通用 AI CLI 侧边栏（含 codex, agy 预设）
+│   │   ├── block-comment.lua # Tree-sitter 块注释切换
+│   │   ├── header.lua      # 自动文件头模板
+│   │   ├── hlword.lua      # 无 LSP 词高亮回退
+│   │   ├── hlyank/         # 高亮富文本复制（HTML / RTF）
 │   │   ├── http/           # 内置 HTTP/WS/gRPC 客户端、LSP 与格式化器
-│   │   └── java.lua        # Java LSP + Runner 核心模块
-│   ├── core/               # 核心配置（options, mappings, autocmds）
-│   ├── plugins/            # 插件配置
-│   │   ├── edit/           # 编辑增强
+│   │   ├── java/           # Java 运行时解析、启动准备与多实例运行器
+│   │   ├── resize.lua      # 窗口缩放子模式
+│   │   ├── tabufs.lua      # Tab 级 Buffer 列表与生命周期管理
+│   │   └── terminal/       # 多标签浮动终端与文件运行器
+│   ├── core/               # 核心配置（options, mappings, autocmds, PackUtils）
+│   ├── plugins/            # 插件装配层（第三方加载与自研扩展接线）
+│   │   ├── docs/           # 文档工具
+│   │   ├── edit/           # 编辑增强与 AI 侧栏接线
+│   │   ├── format/         # 格式化器配置（conform, spotless, sql）
 │   │   ├── layout/         # 布局/UI
-│   │   ├── docs/           # 文档
+│   │   ├── navigation/     # 导航
 │   │   ├── tools/          # 工具集成
 │   │   ├── ui/             # 界面美化
-│   │   ├── navigation/     # 导航
 │   │   └── workspace/      # 工作区
+│   ├── theme/              # 内置 Monokai Pro 配色方案
 │   ├── settings.lua        # settings.toml 解析器
 │   ├── specs.lua           # 插件清单（仓库、版本、启用条件）
 │   └── utils.lua           # 工具函数
 ├── snippets/               # 代码片段
+├── tests/                  # 独立 headless 回归测试套件
 ├── types/                  # 项目配置可复用的 LuaLS 类型声明
 ├── init.lua                # 入口
 └── settings.toml           # 用户配置
@@ -644,22 +583,7 @@ end)
 | `<c-t>`      | 打开、聚焦终端或等待一次 tab 操作 |
 | `<leader>rf` | 运行当前文件                      |
 
-浮动终端支持多 tab，并使用类似 tmux 的一次性前导键，避免占用 shell 和终端模拟器常用的 `Alt` 组合键：终端隐藏时按 `<C-t>` 直接打开；终端可见但未聚焦时按 `<C-t>` 会先聚焦；已聚焦时按 `<C-t>` 后再输入一个操作键。操作执行后立即结束，不需要额外按 `<Esc>` 退出，也不会安装临时的全局单键映射。
-
-`<leader>rf` 对 Java 仅支持无 `package` 的单文件。带 `package` 的项目请使用 `<leader>jr` (`:JavaRunMain`),或通过 `file.run_cmd.java` 配置自定义运行命令。
-
-| `<C-t>` 后按键 | 功能                |
-| -------------- | ------------------- |
-| `n`            | 新建 tab            |
-| `w` / `x`      | 关闭当前 tab        |
-| `l` / `h`      | 下一个 / 上一个 tab |
-| `r`            | 重命名当前 tab      |
-| `s`            | 从列表选择 tab      |
-| `1-9`          | 跳转到第 N 个 tab   |
-| `q` / `<C-t>`  | 隐藏整个浮动终端组  |
-| `<Esc>`        | 取消本次操作        |
-
-> Codex 与 Antigravity 侧栏的独立快捷键及使用说明请见下方 **Codex & Antigravity 侧栏** 章节；在 Agent 侧栏窗口内按下 `<C-t>` 会直接转发给对应 CLI，不会触发普通浮动终端。
+多标签浮动终端操作键位与单文件运行器详情见 [docs/extensions.md — 多标签浮动终端与文件运行器](./docs/extensions.md#3-多标签浮动终端与文件运行器)。
 
 ### Git
 
@@ -714,63 +638,9 @@ end)
 
 ### Java
 
-| 快捷键                           | 命令                              | 功能                         |
-| -------------------------------- | --------------------------------- | ---------------------------- |
-| `<leader>jc`                     | `JavaCompile`                     | jdtls 编译工作区             |
-| `<leader>ju`                     | `JavaUpdateConfig`                | 刷新项目配置                 |
-| `<leader>jo`                     | `JavaOrganizeImports`             | 整理 imports                 |
-| `<leader>jr`                     | `JavaRunMain`                     | 单选或多选运行 Main          |
-| —                               | `JavaRunMainArgs`                 | 输入本次参数后运行 Main      |
-| `<leader>jd`                     | `JavaDebugMain`                   | DAP 调试 main class          |
-| —                               | `JavaDebugMainArgs`               | 输入本次参数后调试 Main      |
-| `<leader>js`                     | `JavaStopMain`                    | 多选停止运行中或待启动的服务 |
-| —                               | `JavaStopAll`                     | 停止当前项目全部 Run 服务    |
-| `<leader>jl`                     | `JavaToggleLogs`                  | 切换运行日志                 |
-| —                               | `JavaOpenLog`                     | 选择并恢复日志标签           |
-| —                               | `JavaCloseLog`                    | 关闭当前日志标签             |
-| `gt` / `gT`、`Tab` / `Shift-Tab` | `JavaNextLog` / `JavaPreviousLog` | 在运行日志面板切换 Main 标签 |
-| `<leader>jtc`                    | `JavaTestClass`                   | 运行测试类                   |
-| `<leader>jtm`                    | `JavaTestMethod`                  | 运行测试方法                 |
-| `<leader>jv`                     | —                                 | 提取变量                     |
-| `<leader>jm`                     | —                                 | 提取选区为方法               |
+由 JDTLS 与自研 [`lua/extensions/java/`](./lua/extensions/java) 协同提供编译、批量运行/调试 Main、日志标签面板与 `.nvim/java-launch.lua` 配置支持。常用快捷键：`<leader>jr` 运行 Main、`<leader>jd` 调试 Main、`<leader>js` 停止服务、`<leader>jl` 切换运行日志、`<leader>jc` 编译工作区、`<leader>ju` 刷新项目配置、`<leader>jo` 整理 imports。
 
-`JavaRunMain` 使用 Snacks 选择器：搜索 Main，`Tab` 勾选，`Ctrl-A` 全选或取消全选，`Enter` 启动选中项；没有勾选时只启动光标所在项。选择列表采用圆角浮窗，按 `Main 名称: 包名` 展示，突出 Main 名称、弱化包名，常显多选标记。服务状态使用不同颜色，参数作为次要信息帮助区分实例；单选调试和日志恢复使用相同样式。各 Main 依次完成启动准备，启动后同时运行；不会等待服务业务就绪或推断依赖顺序。单项失败继续处理其他服务，结束后汇总启动、跳过、失败与取消数量。`JavaDebugMain` 仍然单选，不提供批量调试。
-
-Main 名称列按列表中最长名称对齐，最多占 32 个显示列；过长名称以 `...` 结尾，中文按实际显示宽度计算，窄窗口下名称列会进一步收缩。截断仅影响显示，完整名称仍可搜索，启动目标保持完整。选择器根据格式化后最长条目的显示宽度自动调整，同时为标题、多选标记和左右内边距预留空间；内容宽度默认最多 120 列，并随编辑器缩放受可用宽度约束。
-
-运行实例由模块、完整 Main 类名和实际程序参数列表区分。同一个 Main 带 `start`、`stop` 等不同参数可以分别运行，程序自己解释参数含义；执行 `stop` 参数不会先强制结束另一个实例。完全相同的实例仍在运行时跳过，需要先停止才能重启。日志标签和 buffer 显示名只显示 Main 名称，参数仍保留在服务选择列表中用于区分实例。
-
-运行日志标签栏会随当前 Main 和窗口宽度调整可见范围，用 `‹ / ›` 提示两侧隐藏的标签；过长名称会以省略号缩短。极窄窗口优先显示当前标签。点击标签切换日志，点击各标签的 `` 或执行 `JavaCloseLog` 关闭该标签：服务运行中只隐藏日志并继续记录输出；服务已退出则释放日志 buffer。隐藏的服务退出后仍保留日志，可通过 `JavaOpenLog` 恢复查看，再关闭释放。关闭当前标签会切到相邻标签，最后一个标签关闭后收起面板；`q` 仍然只收起整个面板。`JavaToggleLogs` 没有可见标签时会打开日志选择列表。
-
-`JavaStopMain` 在当前项目的运行中与待启动实例中多选停止，支持与启动列表相同的选择按键。选中项的启动任务会取消，其他任务继续；列表打开期间已完成启动的选中项也会被停止。`JavaStopAll` 一次停止当前项目全部 Run 服务，包含日志被隐藏的服务，并取消 Run 启动任务；其他项目及 DAP 调试任务、会话不受影响。
-
-项目可以通过独立的 `.nvim/java-launch.lua` 为 `JavaRunMain` 和 `JavaDebugMain` 配置类似 IDEA 的 VM Options 与环境变量。`vmOptions`、`envFile` 和 `env` 对所有 Main 生效，`mainClass` 可以按完整类名追加或覆盖配置：
-
-```lua
----@type JavaLaunchConfig
-return {
-  vmOptions = { '-Xms512m', '-Xmx2g', '-Dspring.profiles.active=dev' },
-  envFile = '.env.local',
-  env = { LOG_LEVEL = 'debug' },
-  mainClass = {
-    ['com.example.Application'] = {
-      vmOptions = { '-Dserver.port=8081', '-Dfile.encoding=UTF-8' },
-      args = { 'start', '--name', 'demo service' },
-      env = { FEATURE_FLAG = 'true' },
-    },
-  },
-}
-```
-
-VM Options 可以使用字符串或字符串数组；`envFile` 支持项目相对路径或路径数组，并通过 shell 的 `set -a; source ...; set +a` 语义加载。直接配置的 `env` 优先于 `envFile`，Main 专属配置优先于公共配置。该文件不会参与 jdtls LSP 配置合并，也不会在项目加载或 Main 扫描时读取；每次 Run 或 Debug 真正启动前都会重新加载配置及 `envFile`，修改后重新启动 Main 即可生效，无需重启 Neovim，已运行的进程不受影响。
-
-Main 的 `args` 配置程序参数，Run 与 Debug 共用，推荐使用字符串数组保留空参数及参数内的空格；也支持 `args = 'start --name "demo service"'`。参数直接传给 Java，不执行 shell 展开或命令替换；字符串中的引号或转义未完成时会报错并取消该项启动。`JavaRunMainArgs` / `JavaDebugMainArgs` 单选 Main 后以默认参数预填输入框，本次输入覆盖全部程序参数；清空表示不传参数，取消则不构建、不启动。临时输入不会写入配置或跨 Neovim 保存。程序参数在确认启动时固定，排队期间修改配置不会改变待启动实例；VM Options 和环境变量仍在实际启动时加载。
-
-每次执行 `JavaRunMain` 或 `JavaDebugMain` 都会检查项目内已保存的 POM 内容和 Java 源文件列表。新增、删除模块或源文件以及修改依赖配置后，会自动重启当前项目的 JDTLS，等待项目重新导入，再获取 Main 列表；Neovim 和已运行的普通 Java 进程保持打开。普通源码内容编辑不会触发重启，`target` 下的生成文件不参与结构检测。重启期间 Java 补全、诊断会暂时不可用；导入失败或超时会停止本次启动。
-
-选中 Main 后依次完成增量构建、classpath 和运行时解析，复用已有编译输出；检测到 Maven 模块的 `target/classes` 缺失时改用完整构建，以补齐外部 `mvn clean` 删除的输出。构建有错误时停止该项启动，请先修正诊断。运行时优先使用所选 Main 编译输出所属模块 POM 声明的版本及其已配置 JDK，无法定位模块时使用当前 Java buffer 的 POM，无法匹配时再交由 JDTLS 和默认 runtime 回退。同一项目的启动准备会串行执行，以避免多个 Main 并发初始化 Eclipse classpath provider；已经启动的 Main 仍可同时运行。取消启动时，已经开始的 JDTLS 重启会继续完成，以恢复编辑功能。
-
-Java 配置的开发验证命令：`nvim --headless -u NONE -l tests/run_java.lua`。测试会优先加载当前仓库代码，其中真实进程测试需要 `java` 和 `javac`。
+完整命令、运行机制与测试说明见 [docs/extensions.md — Java 运行与调试工作流](./docs/extensions.md#2-java-运行与调试工作流)。
 
 ### Claude Code
 
@@ -789,124 +659,15 @@ Java 配置的开发验证命令：`nvim --headless -u NONE -l tests/run_java.lu
 
 ### Codex & Antigravity 侧栏
 
-| 快捷键（Codex / Agy）       | 功能                    |
-| --------------------------- | ----------------------- |
-| `<leader>xc` / `<leader>gc` | 打开/隐藏侧栏           |
-| `<leader>xf` / `<leader>gf` | 聚焦侧栏                |
-| `<leader>xr` / `<leader>gr` | 恢复会话                |
-| `<leader>xC` / `<leader>gC` | 继续最近会话            |
-| `<leader>xq` / `<leader>gq` | 关闭侧栏                |
-| `<leader>xb` / `<leader>gb` | 发送当前文件引用        |
-| `<leader>xs` / `<leader>gs` | 发送选区 / 文件树条目   |
-| `<leader>xi` / `<leader>gi` | 中断当前轮次            |
-| `<leader>xd` / `<leader>gd` | 打开 diff               |
-| — / `<leader>gm`            | 选择 Antigravity 模型   |
-| — / `<leader>gk`            | Fork Antigravity 会话   |
+内置通用 AI CLI 侧边栏（[`lua/extensions/agent_sidebar/`](./lua/extensions/agent_sidebar)），常用入口：`<leader>xc` / `<leader>gc` 打开隐藏侧栏、`<leader>xf` / `<leader>gf` 聚焦、`<leader>xb` / `<leader>gb` 发送文件引用、`<leader>xs` / `<leader>gs` 发送选区或文件树条目。
 
-### HTTP 客户端（内置 IntelliJ / Kulala 兼容）
+完整快捷键与 `:Codex*` / `:Agy*` 命令见 [docs/extensions.md — AI CLI 侧边栏](./docs/extensions.md#4-ai-cli-侧边栏codex--antigravity)。
 
-内置纯 Lua HTTP/HTTPS/GraphQL/SSE/WebSocket/gRPC 客户端、原生 LSP（`http_ls`）与格式化器（`http_fmt`），无需 `rest.nvim` 或外部 HTTP CLI；以下快捷键在 `.http` / `.rest` buffer 中生效，响应默认不抢光标（可用 `<leader>Ro` 聚焦或 `<leader>Rt` 切换）：
+### HTTP 客户端
 
-#### 1. 快捷键与命令
+内置纯 Lua HTTP/HTTPS/GraphQL/SSE/WebSocket/gRPC 客户端、原生 LSP（`http_ls`）与格式化器（`http_fmt`），位于 [`lua/extensions/http/`](./lua/extensions/http)。常用快捷键：`<c-cr>` / `<leader>Rs` 发送请求、`<leader>Re` 切换环境、`<leader>Rt` 切换响应窗口、`<leader>Rh` 浏览历史。
 
-| 快捷键       | 命令            | 功能                                              |
-| ------------ | --------------- | ------------------------------------------------- |
-| `<c-cr>`     | `:HttpRun`      | 发送光标所在请求（HTTP / GraphQL / WS / gRPC）    |
-| `<leader>Rs` | `:HttpRun`      | 发送光标所在请求（可传 `vertical` / `horizontal`） |
-| `<leader>Ra` | `:HttpRunAll`   | 顺序执行当前文件全部请求并汇总测试结果            |
-| `<leader>Rl` | `:HttpRunLast`  | 重放上一次请求                                    |
-| `<leader>Rx` | `:HttpStop`     | 取消当前请求 / 关闭活跃 WebSocket                 |
-| `<leader>Ro` | `:HttpOpen`     | 打开并聚焦响应窗口                                |
-| `<leader>Rt` | `:HttpToggle`   | 显示/隐藏响应窗口                                 |
-| `<leader>Re` | `:HttpEnv`      | 选择 `http-client.env.json` 环境或 `.env` 文件    |
-| `<leader>Ri` | `:HttpEnvInfo`  | 查看当前激活环境及已解析变量                      |
-| `<leader>Rh` | `:HttpHistory`  | 浏览请求历史记录（Snacks picker 预览，保留 100 条） |
-| `<leader>Rc` | `:HttpCopyCurl` | 将当前请求复制为 cURL 命令                        |
-| `<leader>Rp` | `:HttpFromCurl` | 从剪贴板 cURL 导入并格式化为 `.http`              |
-| `<leader>Rq` | `:HttpSearch`   | 搜索并跳转到当前文件中的请求                      |
-| `]r` / `[r`  | —               | 跳转到下一个 / 上一个请求                         |
-
-- **响应窗口按键**：`<Tab>` / `<S-Tab>` 或 `1`–`6` 切换面板（`1 Body` / `2 Headers`（含重定向链与请求明细）/ `3 Stats`（耗时瀑布图）/ `4 Verbose` / `5 Scripts`（测试断言与日志）/ `6 Raw`）、`y` 复制响应体、`s` 保存响应体、`r` 重放、`q` 关闭。
-- **WebSocket 控制台按键**：`i` / `m` / `<CR>` 发送消息、`p` 发送 Ping、`x` 断开连接、`c` 清屏、`y` 复制记录、`q` 关闭并断开。
-- **扩展命令**：`:HttpScratch`（全局草稿本）、`:HttpFormat`、`:HttpSaveResponse [path]`、`:HttpClearCookies`、`:HttpGlobalVars`、`:HttpAuthClear`、`:HttpWsSend [msg]`、`:HttpWsClose`、`:HttpImportPostman [path]`、`:HttpImportOpenApi [path]`。
-
-#### 2. LSP 与格式化（`http_ls` / `http_fmt`）
-
-- **诊断**：语法校验、未定义变量、未知动态变量、未设置 OS/dotenv 变量、缺失引用文件/脚本、重复 Header、严格 JSON 与含非引号模板（`{{id}}` / `{{$randomInt}}`）的 JSON 体及 GraphQL 变量块校验。
-- **补全与导航**：HTTP 方法、Header 名称与常见值、`# @` 指令、`@var`、环境变量、动态 `$` 变量、`$auth.token(...)` ID 与命名请求引用补全；支持 `K` 悬停文档、`gd` 精确跳转环境 JSON 行、`gO` 文档大纲、Code Action 一键定义缺失变量、以及内联提示自动遮罩私有变量（`••••••`）。
-- **格式化**：`conform.nvim` 对 `http` 自动挂载 `http_fmt`（也可用 `:HttpFormat`），保护脚本块与 `{{...}}` 占位符，智能对齐 URL 续行（`?`/`&`）、格式化 JSON（`json_fmt`）及可选 `xmllint` XML 请求体。
-
-#### 3. 环境文件与变量解析
-
-变量解析优先级由高到低为：**请求级局部 `@var` > `run (...) (@k=v)` 覆盖 > `# @prompt` 交互输入 > 会话全局（`client.global`） > 文件顶层 `@var` > `http-client.private.env.json[env]` > `http-client.env.json[env]` > `$shared` 私有/公有 > `.env` 文件**。
-
-- **内置动态变量**：`{{$uuid}}`、`{{$random.uuid}}`、`{{$timestamp}}`、`{{$isoTimestamp}}`、`{{$randomInt}}`、`{{$random.integer(a,b)}}`、`{{$random.float(a,b)}}`、`{{$random.alphabetic(n)}}`、`{{$random.alphanumeric(n)}}`、`{{$random.hexadecimal(n)}}`、`{{$random.email}}`、`{{$random.ipv4}}`、`{{$random.ipv6}}`、`{{$env.VAR}}` / `{{$processEnv.VAR}}`、`{{$dotenv.VAR}}`、`{{$projectRoot}}`、`{{$historyFolder}}`。
-- **请求链与响应引用**：通过 `# @name reqId` 命名请求后，可用 `run #reqId` 或 `run ./other.http (#reqId) (@tag=val)` 依赖串联（支持循环依赖检测），并使用 `{{reqId.response.body.$.data.token}}`（JSONPath）或 `{{reqId.response.headers.Content-Type}}` 提取上游响应。
-
-#### 4. 指令与传输特性
-
-| 指令                          | 说明                                                                   |
-| ----------------------------- | ---------------------------------------------------------------------- |
-| `# @name id`                  | 命名请求以便 `run #id` 或响应引用                                      |
-| `# @timeout N [ms\|s\|m]`     | 设置请求总超时时间（例如 `1 s`、`500 ms`）                             |
-| `# @connection-timeout N [s]` | 设置 TCP 连接超时时间                                                  |
-| `# @no-redirect`              | 禁止自动跟随 HTTP 3xx 重定向                                           |
-| `# @no-cookie-jar`            | 本次请求不读取也不写入 Cookie Jar（持久化按项目隔离）                  |
-| `# @no-log`                   | 不将本次请求/响应写入历史记录                                          |
-| `# @no-auto-encoding`         | 禁用 URL 自动百分号编码（默认会自动转义路径/查询中的中文与空格避免 400） |
-| `# @insecure`                 | 跳过 TLS/SSL 证书校验（等价 `curl -k` / `websocat -k` / `grpcurl -insecure`） |
-| `# @prompt var 提示语`        | 发送前弹窗交互输入变量值                                               |
-| `# @lang=json\|xml\|graphql`  | 覆盖请求体语言解析类型                                                 |
-| `# @grpc-plaintext`           | gRPC 使用非 TLS 明文传输                                               |
-| `# @grpc-import-path ./proto` | 为 gRPC 添加 `.proto` 搜索目录                                        |
-
-还支持省略 `GET` 的隐式请求、缩进 `?`/`&` 多行 URL、`< ./file` 原样文件体、`<@ ./tpl.json` 模板文件体、`multipart/form-data` 文件分片、`GRAPHQL` 自动打包、SSE 流式渲染（`Accept: text/event-stream`，随时 `<leader>Rx` 中断），以及 `> file` / `>>!` 覆盖落盘与 `>>` 自动递增编号落盘。
-
-#### 5. JS 前/后置脚本（Phase 2）
-
-支持内联 `< {% ... %}` / `> {% ... %}` 与外部脚本 `< ./pre.js` / `> ./post.js`（由 `node` / `bun` / `deno` 异步执行），提供 IntelliJ 兼容 API：
-
-```http
-< {%
-  const sig = crypto.hmac.sha256().withTextSecret("k").updateWithText("msg").digest().toHex();
-  request.variables.set("sig", sig);
-  client.global.set("traceTag", "v1");
-%}
-POST https://httpbin.org/post?sig={{sig}} HTTP/1.1
-Content-Type: application/json
-
-{"tag": "{{traceTag}}"}
-
-> {%
-  client.log("status=" + response.status);
-  client.test("Status is 200", function() {
-    client.assert(response.status === 200, "Expected 200");
-    client.assert(Boolean(response.body.json.tag));
-  });
-%}
-```
-
-前置脚本支持 `client.exit()` 直接中止当前请求；`crypto` 支持 `sha1`/`sha256`/`sha512`/`md5` 与对应 `crypto.hmac.*`。
-
-#### 6. WebSocket、gRPC、OAuth 2.0 与导入（Phase 3）
-
-- **WebSocket**：支持 `===` 多帧与 `=== wait-for-server` 等待服务端回包再发送下一帧，优先调用 `websocat`，未安装时自动回退内置纯 Node RFC 6455 客户端：
-  ```http
-  WEBSOCKET wss://echo.websocket.org
-  Authorization: Bearer {{token}}
-
-  {"step": 1}
-  === wait-for-server
-  {"step": 2}
-  ```
-- **gRPC**：通过 `grpcurl` 执行 `GRPC grpc://...` 或 `GRPC grpcs://...`（支持服务器反射与 `# @grpc-import-path`、Metadata 请求头与后置 JS 断言）：
-  ```http
-  GRPC grpcs://grpcb.in:443/hello.HelloService/SayHello
-
-  {"greeting": "Neovim"}
-  ```
-- **OAuth 2.0**：在 `http-client.env.json` / `http-client.private.env.json` 的 `Security.Auth.<id>` 中配置后（支持 `Client Credentials`、`Password`、`Refresh Token` 与 `Authorization Code` + `PKCE S256` 本地回调，自动缓存并支持刷新），请求中直接引用 `Authorization: Bearer {{$auth.token("id")}}` 或 `{{$auth.idToken("id")}}`。
-- **导入导出**：`<leader>Rc` / `:HttpCopyCurl` 复制为 cURL；`<leader>Rp` / `:HttpFromCurl` 从剪贴板 cURL 导入；`:HttpImportPostman` 支持 Postman Collection v2.x 与环境转换；`:HttpImportOpenApi` 支持 OpenAPI 3.x / Swagger 2.0（JSON/YAML）自动解析 `$ref` 生成 `.http`。
+完整快捷键、环境解析、指令、JS 前后置脚本、WS/gRPC 与 OAuth 2.0 说明见 [docs/extensions.md — HTTP 客户端](./docs/extensions.md#1-http-客户端内置-intellij--kulala-兼容)。
 
 ### 翻译
 

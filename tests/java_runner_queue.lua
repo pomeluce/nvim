@@ -4,7 +4,7 @@ local prepare_calls = {}
 local pending = {}
 local cancel_count = 0
 
-package.loaded['configs.java.prepare'] = {
+package.loaded['extensions.java.prepare'] = {
   new = function()
     return {
       discover = function() error('explicit launch targets must not be rediscovered') end,
@@ -20,7 +20,7 @@ package.loaded['configs.java.prepare'] = {
   end,
 }
 
-local runner = require('configs.java.runner').new('/workspace', {}, true)
+local runner = require('extensions.java.runner').new('/workspace', {}, true)
 local launched = {}
 function runner:run(config) launched[#launched + 1] = { mode = 'run', config = config } end
 function runner:debug_config(config) launched[#launched + 1] = { mode = 'debug', config = config } end

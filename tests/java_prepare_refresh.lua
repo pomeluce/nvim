@@ -1,7 +1,7 @@
 package.path = './lua/?.lua;./lua/?/init.lua;' .. package.path
 
 local pending
-package.loaded['configs.java.workspace'] = {
+package.loaded['extensions.java.workspace'] = {
   needs_full_build = function() return false end,
   new = function()
     return { sync = function(_, _, _, callback) pending = callback end }
@@ -17,7 +17,7 @@ local client = {
 }
 local original_clients = vim.lsp.get_clients
 vim.lsp.get_clients = function() return { client } end
-local prepare = require('configs.java.prepare').new('/workspace', {})
+local prepare = require('extensions.java.prepare').new('/workspace', {})
 local cancelled
 prepare:discover(0, function(err) cancelled = err end)
 assert(#commands == 0, 'Main discovery must wait for workspace refresh')

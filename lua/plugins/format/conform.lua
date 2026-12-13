@@ -81,7 +81,7 @@ vim.api.nvim_create_autocmd({ 'BufReadPost', 'BufNewFile' }, {
             format = function(_, ctx, lines, callback)
               local sw = ctx.buf and vim.api.nvim_buf_is_valid(ctx.buf) and vim.bo[ctx.buf].shiftwidth or 2
               if sw <= 0 then sw = 2 end
-              local ok, formatted = pcall(require('configs.http.formatter').format, lines, { indent_width = sw, buf_dir = ctx.dirname })
+              local ok, formatted = pcall(require('extensions.http.formatter').format, lines, { indent_width = sw, buf_dir = ctx.dirname })
               if not ok then
                 callback(tostring(formatted), nil)
               else
