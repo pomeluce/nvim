@@ -50,12 +50,42 @@ local function resolve_rel_path(base_dir, rel_path)
   return vim.fs.normalize(base_dir .. '/' .. rel_path)
 end
 
+---@param doc HttpParser.Document
+---@return table<string, boolean> global_vars
+---@return table<integer, table<string, boolean>> section_vars
+local function collect_script_defined_vars(doc)
+  local global_vars = {} ---@type table<string, boolean>
+  local section_vars = {} ---@type table<integer, table<string, boolean>>
+
+  local function scan_code(text, sec_idx)
+    for vname in text:gmatch('client%.global%.set%s*%(%s*[\'"]([%w_%.%-]+)[\'"]') do
+      global_vars[vname] = true
+    end
+    for vname in text:gmatch('request%.variables%.set%s*%(%s*[\'"]([%w_%.%-]+)[\'"]') do
+      if not section_vars[sec_idx] then section_vars[sec_idx] = {} end
+      section_vars[sec_idx][vname] = true
+    end
+  end
+
+  for _, sec in ipairs(doc.sections) do
+    for _, ps in ipairs(sec.pre_scripts) do
+      if ps.lines then scan_code(table.concat(ps.lines, '\n'), sec.index) end
+    end
+    for _, ps in ipairs(sec.post_scripts) do
+      if ps.lines then scan_code(table.concat(ps.lines, '\n'), sec.index) end
+    end
+  end
+
+  return global_vars, section_vars
+end
+
 ---@param bufnr integer
 ---@param doc HttpParser.Document
 ---@return table[] diagnostics
 local function compute_diagnostics(bufnr, doc)
   local diags = {} ---@type table[]
   local dir = env.get_paths(bufnr)
+  local script_globals, script_req_vars = collect_script_defined_vars(doc)
 
   local function push(row, col, end_col, severity, message, code, data)
     local line_len = #(doc.lines[row + 1] or '')
@@ -174,7 +204,8 @@ local function compute_diagnostics(bufnr, doc)
       end
     else
       local is_prompt = sec and sec.prompt_vars and sec.prompt_vars[ref.name] ~= nil
-      if not is_prompt then
+      local is_script_var = script_globals[ref.name] == true or (script_req_vars[ref.section_index] and script_req_vars[ref.section_index][ref.name] == true)
+      if not is_prompt and not is_script_var then
         local resolved = env.resolve(doc, bufnr, ref.name, ref.row)
         if not resolved then
           push(

@@ -21,6 +21,7 @@
 - **Java 全栈** — jdtls + DAP + JavaRunner，语法高亮 / 补全 / 跳转 / 运行 / 调试 / 测试
 - **LSP** — nvim-lspconfig + blink.cmp，覆盖 15+ 语言
 - **DAP** — nvim-dap + nvim-dap-ui，支持 C/C++ / Java / Python / Node.js
+- **HTTP 客户端** — 内置 IntelliJ/Kulala 兼容 HTTP/GraphQL/WebSocket/gRPC 客户端、LSP 与格式化器
 - **搜索** — Snacks picker（文件 / Grep / 符号 / 诊断 / TODO）
 - **编辑增强** — Flash 跳转、nvim-surround 环绕、ts-comments 注释、switch 转换
 
@@ -71,6 +72,7 @@ nvim
             #   lsp.enable = false;
             #   dap.enable = false;
             #   formatters.enable = false;
+            #   http.enable = false;
             # };
 
             # 按需追加系统包
@@ -94,7 +96,7 @@ nvim
 }
 ```
 
-应用后使用 `akvim` 命令启动（等价于 `NVIM_APPNAME=akvim nvim`），配置目录 `~/.config/akvim/`。依赖（包括 `tomlua`、`mimetypes`、`xml2lua` Lua 库）由 `wrapNeovimUnstable` 自动注入，无需手动安装。
+应用后使用 `akvim` 命令启动（等价于 `NVIM_APPNAME=akvim nvim`），配置目录 `~/.config/akvim/`。依赖（`tomlua` Lua 库以及 LSP / DAP / Formatter / HTTP 客户端工具）由 `wrapNeovimUnstable` 自动注入，无需手动安装。
 
 > **开发调试：** 在仓库目录下运行 `nix develop` 进入开发环境，仓库会自动链接到 `~/.config/nvim`，直接用 `nvim` 修改配置、 `:PkUpdate` 更新插件。退出 shell 后链接自动清理。
 
@@ -122,11 +124,16 @@ programs.akvim = {
 {
   programs.neovim = {
     enable = true;
-    extraLuaPackages = ps: [ ps.tomlua ps.mimetypes ps.xml2lua ];
+    extraLuaPackages = ps: [ ps.tomlua ];
     extraPackages = with pkgs; [
       # === 基础工具 ===
       bat curl fd fzf ripgrep stdenv.cc tree-sitter unzip wl-clipboard
       luajitPackages.jsregexp
+
+      # === HTTP 客户端 ===
+      nodejs               # JS 前/后置脚本执行与 WebSocket RFC 6455 回退
+      websocat             # WebSocket 首选 CLI（可选，不装则自动回退 nodejs）
+      grpcurl              # gRPC 调用支持（可选）
 
       # === 插件外部依赖 ===
       translate-shell      # translate.nvim
@@ -225,15 +232,16 @@ pip install pynvim basedpyright
 luarocks install tomlua
 ```
 
-**HTTP 客户端 Lua 库**（非 Nix 环境，LuaRocks 需支持 Lua 5.1 / LuaJIT）：
+**HTTP 客户端外部依赖**（全纯 Lua 实现，无需 LuaRocks 库）：
 
-```shell
-REST_NVIM_ROCKS="${XDG_DATA_HOME:-$HOME/.local/share}/${NVIM_APPNAME:-nvim}/rest-rocks"
-luarocks --lua-version=5.1 --tree="$REST_NVIM_ROCKS" install mimetypes 1.1.0-2
-luarocks --lua-version=5.1 --tree="$REST_NVIM_ROCKS" install xml2lua 1.6-2
-```
-
-安装到与启动 Neovim 相同的 `NVIM_APPNAME` 对应的数据目录；可用 `:lua print(vim.fn.stdpath('data') .. '/rest-rocks')` 核对路径。配置会在 vim.pack 加载插件前加入该目录的 Lua 搜索路径。系统还需安装 `curl`；HTTP parser 由已有的 nvim-treesitter 配置安装。rest.nvim、nvim-nio 和 fidget.nvim 统一由 vim.pack 管理，无需再通过 LuaRocks 安装插件本体。
+| 工具                    | 用途                                                         | 必须               |
+| ----------------------- | ------------------------------------------------------------ | ------------------ |
+| `curl`                  | HTTP / HTTPS / GraphQL / SSE 请求与 OAuth2 Token 交换        | 必需               |
+| `node` / `bun` / `deno` | `< {% %}` / `> {% %}` JS 脚本运行，以及 WebSocket 内置回退   | 可选（推荐 `nodejs`） |
+| `websocat`              | WebSocket 首选传输后端（未安装时自动回退到 `node`）          | 可选               |
+| `grpcurl`               | `GRPC` 请求执行                                              | 可选               |
+| `libxml2` (`xmllint`)   | XML 请求/响应体格式化                                        | 可选               |
+| `yq` / `python3`        | 导入 `.yaml`/`.yml` 格式 OpenAPI 规范（`python3` 需 `pyyaml`） | 可选               |
 
 ### Mason 自动安装列表
 
@@ -496,6 +504,7 @@ SQLFluff 可以用 PostgreSQL dialect 解析 `DO $$ ... $$`，但会把 dollar-q
 ├── lua/
 │   ├── configs/
 │   │   ├── adapters/       # DAP 调试适配器（cpp, node）
+│   │   ├── http/           # 内置 HTTP/WS/gRPC 客户端、LSP 与格式化器
 │   │   └── java.lua        # Java LSP + Runner 核心模块
 │   ├── core/               # 核心配置（options, mappings, autocmds）
 │   ├── plugins/            # 插件配置
@@ -794,22 +803,110 @@ Java 配置的开发验证命令：`nvim --headless -u NONE -l tests/run_java.lu
 | — / `<leader>gm`            | 选择 Antigravity 模型   |
 | — / `<leader>gk`            | Fork Antigravity 会话   |
 
-### HTTP (rest.nvim)
+### HTTP 客户端（内置 IntelliJ / Kulala 兼容）
 
-以下请求与环境快捷键仅在 `.http` / `.rest` buffer 生效，响应默认使用水平分屏。
+内置纯 Lua HTTP/HTTPS/GraphQL/SSE/WebSocket/gRPC 客户端、原生 LSP（`http_ls`）与格式化器（`http_fmt`），无需 `rest.nvim` 或外部 HTTP CLI；以下快捷键在 `.http` / `.rest` buffer 中生效，响应默认不抢光标（可用 `<leader>Ro` 聚焦或 `<leader>Rt` 切换）：
 
-| 快捷键       | 功能                         |
-| ------------ | ---------------------------- |
-| `<c-cr>`     | 发送光标所在的单个请求       |
-| `<leader>Rs` | 发送光标所在的单个请求       |
-| `<leader>Re` | 选择当前 buffer 的环境文件   |
-| `<tab>`      | 响应窗口：切换到下一个面板   |
-| `<s-tab>`    | 响应窗口：切换到上一个面板   |
-| `q`          | 响应窗口：关闭面板           |
+#### 1. 快捷键与命令
 
-也可用 `:Rest run 请求名` 执行命名请求，或 `:Rest last` 重跑上次请求。`:checkhealth rest-nvim` 可检查依赖；首次使用需等待 HTTP parser 安装完成。
+| 快捷键       | 命令            | 功能                                              |
+| ------------ | --------------- | ------------------------------------------------- |
+| `<c-cr>`     | `:HttpRun`      | 发送光标所在请求（HTTP / GraphQL / WS / gRPC）    |
+| `<leader>Rs` | `:HttpRun`      | 发送光标所在请求（可传 `vertical` / `horizontal`） |
+| `<leader>Ra` | `:HttpRunAll`   | 顺序执行当前文件全部请求并汇总测试结果            |
+| `<leader>Rl` | `:HttpRunLast`  | 重放上一次请求                                    |
+| `<leader>Rx` | `:HttpStop`     | 取消当前请求 / 关闭活跃 WebSocket                 |
+| `<leader>Ro` | `:HttpOpen`     | 打开并聚焦响应窗口                                |
+| `<leader>Rt` | `:HttpToggle`   | 显示/隐藏响应窗口                                 |
+| `<leader>Re` | `:HttpEnv`      | 选择 `http-client.env.json` 环境或 `.env` 文件    |
+| `<leader>Ri` | `:HttpEnvInfo`  | 查看当前激活环境及已解析变量                      |
+| `<leader>Rh` | `:HttpHistory`  | 浏览请求历史记录（Snacks picker 预览，保留 100 条） |
+| `<leader>Rc` | `:HttpCopyCurl` | 将当前请求复制为 cURL 命令                        |
+| `<leader>Rp` | `:HttpFromCurl` | 从剪贴板 cURL 导入并格式化为 `.http`              |
+| `<leader>Rq` | `:HttpSearch`   | 搜索并跳转到当前文件中的请求                      |
+| `]r` / `[r`  | —               | 跳转到下一个 / 上一个请求                         |
 
-迁移限制：rest.nvim 没有内置整文件批量执行、WebSocket、scratchpad 或 Kulala LSP 的对应能力，因此移除了 `<leader>Ra`、`<leader>Rb`。环境推荐使用 `.env` 文件；手动 `:Rest env set 路径.json` 仅能读取顶层标量，不能直接复用包含嵌套环境对象的 `http-client.env.json`。内置脚本执行器仅支持 Lua，需在脚本前标记 `# @lang=lua`；JavaScript 脚本需转换。
+- **响应窗口按键**：`<Tab>` / `<S-Tab>` 或 `1`–`6` 切换面板（`1 Body` / `2 Headers`（含重定向链与请求明细）/ `3 Stats`（耗时瀑布图）/ `4 Verbose` / `5 Scripts`（测试断言与日志）/ `6 Raw`）、`y` 复制响应体、`s` 保存响应体、`r` 重放、`q` 关闭。
+- **WebSocket 控制台按键**：`i` / `m` / `<CR>` 发送消息、`p` 发送 Ping、`x` 断开连接、`c` 清屏、`y` 复制记录、`q` 关闭并断开。
+- **扩展命令**：`:HttpScratch`（全局草稿本）、`:HttpFormat`、`:HttpSaveResponse [path]`、`:HttpClearCookies`、`:HttpGlobalVars`、`:HttpAuthClear`、`:HttpWsSend [msg]`、`:HttpWsClose`、`:HttpImportPostman [path]`、`:HttpImportOpenApi [path]`。
+
+#### 2. LSP 与格式化（`http_ls` / `http_fmt`）
+
+- **诊断**：语法校验、未定义变量、未知动态变量、未设置 OS/dotenv 变量、缺失引用文件/脚本、重复 Header、严格 JSON 与含非引号模板（`{{id}}` / `{{$randomInt}}`）的 JSON 体及 GraphQL 变量块校验。
+- **补全与导航**：HTTP 方法、Header 名称与常见值、`# @` 指令、`@var`、环境变量、动态 `$` 变量、`$auth.token(...)` ID 与命名请求引用补全；支持 `K` 悬停文档、`gd` 精确跳转环境 JSON 行、`gO` 文档大纲、Code Action 一键定义缺失变量、以及内联提示自动遮罩私有变量（`••••••`）。
+- **格式化**：`conform.nvim` 对 `http` 自动挂载 `http_fmt`（也可用 `:HttpFormat`），保护脚本块与 `{{...}}` 占位符，智能对齐 URL 续行（`?`/`&`）、格式化 JSON（`json_fmt`）及可选 `xmllint` XML 请求体。
+
+#### 3. 环境文件与变量解析
+
+变量解析优先级由高到低为：**请求级局部 `@var` > `run (...) (@k=v)` 覆盖 > `# @prompt` 交互输入 > 会话全局（`client.global`） > 文件顶层 `@var` > `http-client.private.env.json[env]` > `http-client.env.json[env]` > `$shared` 私有/公有 > `.env` 文件**。
+
+- **内置动态变量**：`{{$uuid}}`、`{{$random.uuid}}`、`{{$timestamp}}`、`{{$isoTimestamp}}`、`{{$randomInt}}`、`{{$random.integer(a,b)}}`、`{{$random.float(a,b)}}`、`{{$random.alphabetic(n)}}`、`{{$random.alphanumeric(n)}}`、`{{$random.hexadecimal(n)}}`、`{{$random.email}}`、`{{$random.ipv4}}`、`{{$random.ipv6}}`、`{{$env.VAR}}` / `{{$processEnv.VAR}}`、`{{$dotenv.VAR}}`、`{{$projectRoot}}`、`{{$historyFolder}}`。
+- **请求链与响应引用**：通过 `# @name reqId` 命名请求后，可用 `run #reqId` 或 `run ./other.http (#reqId) (@tag=val)` 依赖串联（支持循环依赖检测），并使用 `{{reqId.response.body.$.data.token}}`（JSONPath）或 `{{reqId.response.headers.Content-Type}}` 提取上游响应。
+
+#### 4. 指令与传输特性
+
+| 指令                          | 说明                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| `# @name id`                  | 命名请求以便 `run #id` 或响应引用                                      |
+| `# @timeout N [ms\|s\|m]`     | 设置请求总超时时间（例如 `1 s`、`500 ms`）                             |
+| `# @connection-timeout N [s]` | 设置 TCP 连接超时时间                                                  |
+| `# @no-redirect`              | 禁止自动跟随 HTTP 3xx 重定向                                           |
+| `# @no-cookie-jar`            | 本次请求不读取也不写入 Cookie Jar（持久化按项目隔离）                  |
+| `# @no-log`                   | 不将本次请求/响应写入历史记录                                          |
+| `# @no-auto-encoding`         | 禁用 URL 自动百分号编码（默认会自动转义路径/查询中的中文与空格避免 400） |
+| `# @insecure`                 | 跳过 TLS/SSL 证书校验（等价 `curl -k` / `websocat -k` / `grpcurl -insecure`） |
+| `# @prompt var 提示语`        | 发送前弹窗交互输入变量值                                               |
+| `# @lang=json\|xml\|graphql`  | 覆盖请求体语言解析类型                                                 |
+| `# @grpc-plaintext`           | gRPC 使用非 TLS 明文传输                                               |
+| `# @grpc-import-path ./proto` | 为 gRPC 添加 `.proto` 搜索目录                                        |
+
+还支持省略 `GET` 的隐式请求、缩进 `?`/`&` 多行 URL、`< ./file` 原样文件体、`<@ ./tpl.json` 模板文件体、`multipart/form-data` 文件分片、`GRAPHQL` 自动打包、SSE 流式渲染（`Accept: text/event-stream`，随时 `<leader>Rx` 中断），以及 `> file` / `>>!` 覆盖落盘与 `>>` 自动递增编号落盘。
+
+#### 5. JS 前/后置脚本（Phase 2）
+
+支持内联 `< {% ... %}` / `> {% ... %}` 与外部脚本 `< ./pre.js` / `> ./post.js`（由 `node` / `bun` / `deno` 异步执行），提供 IntelliJ 兼容 API：
+
+```http
+< {%
+  const sig = crypto.hmac.sha256().withTextSecret("k").updateWithText("msg").digest().toHex();
+  request.variables.set("sig", sig);
+  client.global.set("traceTag", "v1");
+%}
+POST https://httpbin.org/post?sig={{sig}} HTTP/1.1
+Content-Type: application/json
+
+{"tag": "{{traceTag}}"}
+
+> {%
+  client.log("status=" + response.status);
+  client.test("Status is 200", function() {
+    client.assert(response.status === 200, "Expected 200");
+    client.assert(Boolean(response.body.json.tag));
+  });
+%}
+```
+
+前置脚本支持 `client.exit()` 直接中止当前请求；`crypto` 支持 `sha1`/`sha256`/`sha512`/`md5` 与对应 `crypto.hmac.*`。
+
+#### 6. WebSocket、gRPC、OAuth 2.0 与导入（Phase 3）
+
+- **WebSocket**：支持 `===` 多帧与 `=== wait-for-server` 等待服务端回包再发送下一帧，优先调用 `websocat`，未安装时自动回退内置纯 Node RFC 6455 客户端：
+  ```http
+  WEBSOCKET wss://echo.websocket.org
+  Authorization: Bearer {{token}}
+
+  {"step": 1}
+  === wait-for-server
+  {"step": 2}
+  ```
+- **gRPC**：通过 `grpcurl` 执行 `GRPC grpc://...` 或 `GRPC grpcs://...`（支持服务器反射与 `# @grpc-import-path`、Metadata 请求头与后置 JS 断言）：
+  ```http
+  GRPC grpcs://grpcb.in:443/hello.HelloService/SayHello
+
+  {"greeting": "Neovim"}
+  ```
+- **OAuth 2.0**：在 `http-client.env.json` / `http-client.private.env.json` 的 `Security.Auth.<id>` 中配置后（支持 `Client Credentials`、`Password`、`Refresh Token` 与 `Authorization Code` + `PKCE S256` 本地回调，自动缓存并支持刷新），请求中直接引用 `Authorization: Bearer {{$auth.token("id")}}` 或 `{{$auth.idToken("id")}}`。
+- **导入导出**：`<leader>Rc` / `:HttpCopyCurl` 复制为 cURL；`<leader>Rp` / `:HttpFromCurl` 从剪贴板 cURL 导入；`:HttpImportPostman` 支持 Postman Collection v2.x 与环境转换；`:HttpImportOpenApi` 支持 OpenAPI 3.x / Swagger 2.0（JSON/YAML）自动解析 `$ref` 生成 `.http`。
 
 ### 翻译
 
