@@ -7,6 +7,14 @@ local spec = require('extensions.http.spec')
 
 local M = {}
 
+-- NOTE: 兼容 Neovim 0.12 (vim.uri_* 在 0.13 弃用, 0.15 移除); 全面升级至 0.13+ 后可直接改用 vim.uri.*
+---@diagnostic disable: deprecated
+local uri_from_fname = vim.uri and vim.uri.from_fname or vim.uri_from_fname
+local uri_to_fname = vim.uri and vim.uri.to_fname or vim.uri_to_fname
+local uri_from_buf = vim.uri and vim.uri.from_buf or vim.uri_from_bufnr
+local uri_to_buf = vim.uri and vim.uri.to_buf or vim.uri_to_bufnr
+---@diagnostic enable: deprecated
+
 local SEVERITY = {
   error = 1,
   warn = 2,
@@ -45,7 +53,7 @@ local function split_lines(text) return vim.split(text, '\n', { plain = true }) 
 ---@param uri string
 ---@return integer
 local function resolve_bufnr(uri)
-  local bufnr = vim.uri_to_bufnr(uri)
+  local bufnr = uri_to_buf(uri)
   if bufnr and vim.api.nvim_buf_is_valid(bufnr) then return bufnr end
   return 0
 end
@@ -625,7 +633,7 @@ local function definition(state, row, col)
 
   local function make_loc(file, target_row, target_col, end_col)
     return {
-      uri = vim.uri_from_fname(file),
+      uri = uri_from_fname(file),
       range = {
         start = { line = target_row, character = target_col },
         ['end'] = { line = target_row, character = end_col or target_col },
@@ -643,7 +651,7 @@ local function definition(state, row, col)
         local target_req = target.request
         local trow = target.name_row or (target_req and target_req.row) or target.start_row
         local tcol = target.name_col or 0
-        return make_loc(vim.uri_to_fname(state.uri), trow, tcol, target.name_end_col or tcol)
+        return make_loc(uri_to_fname(state.uri), trow, tcol, target.name_end_col or tcol)
       end
       return nil
     end
@@ -652,12 +660,12 @@ local function definition(state, row, col)
       local sec = ctx.section
       if sec and sec.prompt_vars[ref.name] then
         local p = sec.prompt_vars[ref.name]
-        return make_loc(vim.uri_to_fname(state.uri), p.row, p.col)
+        return make_loc(uri_to_fname(state.uri), p.row, p.col)
       end
       local resolved = env.resolve(state.doc, state.bufnr, ref.name, row)
       if resolved and resolved.location then return make_loc(resolved.location.file, resolved.location.row, resolved.location.col) end
       local script_loc = script_lsp.find_script_var_def(state.doc, ref.name, sec and sec.index or nil)
-      if script_loc then return make_loc(vim.uri_to_fname(state.uri), script_loc.row, script_loc.col, script_loc.end_col) end
+      if script_loc then return make_loc(uri_to_fname(state.uri), script_loc.row, script_loc.col, script_loc.end_col) end
     elseif ref.kind == 'dynamic' and ref.name:match('^%$dotenv%.') then
       local resolved = env.resolve(state.doc, state.bufnr, ref.name, row)
       if resolved and resolved.location then return make_loc(resolved.location.file, resolved.location.row, resolved.location.col) end
@@ -668,7 +676,7 @@ local function definition(state, row, col)
       local target_req = target.request
       local trow = target.name_row or (target_req and target_req.row) or target.start_row
       local tcol = target.name_col or 0
-      return make_loc(vim.uri_to_fname(state.uri), trow, tcol, target.name_end_col or tcol)
+      return make_loc(uri_to_fname(state.uri), trow, tcol, target.name_end_col or tcol)
     end
   elseif ctx.kind == 'file_path' and ctx.file_path and not ctx.file_path:find('{{', 1, true) then
     local buf_dir = env.get_paths(state.bufnr)
@@ -1096,7 +1104,7 @@ end
 function M.get_doc(bufnr)
   bufnr = (bufnr and bufnr ~= 0) and bufnr or vim.api.nvim_get_current_buf()
   if not vim.api.nvim_buf_is_valid(bufnr) then return nil end
-  local uri = vim.uri_from_bufnr(bufnr)
+  local uri = uri_from_buf(bufnr)
   if docs[uri] then return docs[uri].doc end
   return parser.parse(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false))
 end

@@ -2,6 +2,12 @@ local env = require('extensions.http.env')
 local runtime = require('extensions.http.runtime')
 local spec = require('extensions.http.spec')
 
+-- NOTE: 兼容 Neovim 0.12 (vim.uri_* 在 0.13 弃用, 0.15 移除); 全面升级至 0.13+ 后可直接改用 vim.uri.*
+---@diagnostic disable: deprecated
+local uri_from_fname = vim.uri and vim.uri.from_fname or vim.uri_from_fname
+local uri_to_fname = vim.uri and vim.uri.to_fname or vim.uri_to_fname
+---@diagnostic enable: deprecated
+
 ---@class HttpScriptLsp.Member
 ---@field name string
 ---@field kind integer LSP CompletionItemKind
@@ -1903,7 +1909,7 @@ function M.definition(doc, bufnr, uri, row, col, sec, script)
 
   local function make_loc(file, target_row, target_col, end_col)
     return {
-      uri = vim.uri_from_fname(file),
+      uri = uri_from_fname(file),
       range = {
         start = { line = target_row, character = target_col },
         ['end'] = { line = target_row, character = end_col or target_col },
@@ -1917,20 +1923,20 @@ function M.definition(doc, bufnr, uri, row, col, sec, script)
     if str_ctx.call_kind == 'env_get' then
       if sec and sec.prompt_vars and sec.prompt_vars[name] then
         local p = sec.prompt_vars[name]
-        return make_loc(vim.uri_to_fname(uri), p.row, p.col)
+        return make_loc(uri_to_fname(uri), p.row, p.col)
       end
       local resolved = env.resolve(doc, bufnr, name, row)
       if resolved and resolved.location then return make_loc(resolved.location.file, resolved.location.row, resolved.location.col) end
     elseif str_ctx.call_kind == 'global_get' or str_ctx.call_kind == 'global_clear' then
       local found = M.find_script_var_def(doc, name, nil, 'global')
-      if found then return make_loc(vim.uri_to_fname(uri), found.row, found.col, found.end_col) end
+      if found then return make_loc(uri_to_fname(uri), found.row, found.col, found.end_col) end
     elseif str_ctx.call_kind == 'req_var_get' or str_ctx.call_kind == 'req_var_clear' then
       local sec_idx = sec and sec.index or nil
       local found = M.find_script_var_def(doc, name, sec_idx, 'request')
-      if found then return make_loc(vim.uri_to_fname(uri), found.row, found.col, found.end_col) end
+      if found then return make_loc(uri_to_fname(uri), found.row, found.col, found.end_col) end
       if sec then
         for _, v in ipairs(sec.vars) do
-          if v.name == name then return make_loc(vim.uri_to_fname(uri), v.row, v.name_start_col, v.name_end_col) end
+          if v.name == name then return make_loc(uri_to_fname(uri), v.row, v.name_start_col, v.name_end_col) end
         end
       end
     end
@@ -1952,7 +1958,7 @@ function M.definition(doc, bufnr, uri, row, col, sec, script)
     local word = line:sub(s, e)
     local locals = scan_locals(script)
     local lv = locals[word]
-    if lv then return make_loc(vim.uri_to_fname(uri), lv.row, lv.col, lv.end_col) end
+    if lv then return make_loc(uri_to_fname(uri), lv.row, lv.col, lv.end_col) end
   end
 
   return nil
