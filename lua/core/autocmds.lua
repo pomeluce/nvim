@@ -15,7 +15,15 @@ vim.api.nvim_create_autocmd('InsertLeave', {
 vim.api.nvim_create_autocmd('TextYankPost', {
   desc = 'Highlight when yanking (copying) text',
   group = vim.api.nvim_create_augroup('HighlightYank', { clear = true }),
-  callback = function() vim.hl.on_yank({ higroup = 'CurSearch' }) end,
+  callback = function()
+    -- NOTE: 兼容 Neovim 0.12 (vim.hl.on_yank 在 0.13 弃用, 0.14 移除); 全面升级至 0.13+ 后可直接调用 vim.hl.hl_op
+    if vim.hl.hl_op then
+      vim.hl.hl_op({ higroup = 'CurSearch' })
+    else
+      ---@diagnostic disable-next-line: deprecated
+      vim.hl.on_yank({ higroup = 'CurSearch' })
+    end
+  end,
 })
 
 -- 用 o 换行不要延续注释

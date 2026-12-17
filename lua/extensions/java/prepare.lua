@@ -2,6 +2,11 @@ local Runtime = require('extensions.java.runtime')
 local Workspace = require('extensions.java.workspace')
 
 local M = {}
+
+-- NOTE: 兼容 Neovim 0.12 (vim.uri_from_bufnr 在 0.13 弃用, 0.15 移除); 全面升级至 0.13+ 后可直接改用 vim.uri.from_buf
+---@diagnostic disable: deprecated
+local uri_from_buf = vim.uri and vim.uri.from_buf or vim.uri_from_bufnr
+---@diagnostic enable: deprecated
 local BUILD_FAILED = 0
 local BUILD_SUCCEEDED = 1
 local BUILD_WITH_ERRORS = 2
@@ -260,7 +265,7 @@ function M.new(root_dir, runtimes)
       end
 
       local function resolve_compliance()
-        request(op, bufnr, 'java.project.getSettings', { vim.uri_from_bufnr(bufnr), { 'org.eclipse.jdt.core.compiler.compliance' } }, RESOLVE_TIMEOUT, function(err, result)
+        request(op, bufnr, 'java.project.getSettings', { uri_from_buf(bufnr), { 'org.eclipse.jdt.core.compiler.compliance' } }, RESOLVE_TIMEOUT, function(err, result)
           local compliance = type(result) == 'table' and result['org.eclipse.jdt.core.compiler.compliance'] or nil
           if err or not compliance then update_progress(op, 'Could not resolve project Java version; using the configured fallback JDK', vim.log.levels.WARN) end
           local fallback_home = Runtime.java_home(runtimes, compliance)

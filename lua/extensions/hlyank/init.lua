@@ -18,13 +18,22 @@ local function color_from_ts(buf, row0, col0)
   local lang = vim.treesitter.language.get_lang(ft) or ft
   local ok, parser = pcall(vim.treesitter.get_parser, buf, lang)
   if not ok or not parser then return nil end
-  local ok2, caps = pcall(vim.treesitter.get_captures_at_pos, buf, row0, col0)
+  -- NOTE: 兼容 Neovim 0.12 (vim.treesitter.get_captures_at_pos 在 0.13 弃用, 0.15 移除); 全面升级至 0.13+ 后可直接调用 vim.treesitter.get_captures
+  local ok2, caps
+  if vim.treesitter.get_captures then
+    ok2, caps = pcall(vim.treesitter.get_captures, buf, { row0, col0 })
+  else
+    ---@diagnostic disable-next-line: deprecated
+    ok2, caps = pcall(vim.treesitter.get_captures_at_pos, buf, row0, col0)
+  end
   if not ok2 or not caps or #caps == 0 then return nil end
-  local best_color, best_pri = nil, -1
+  local best_color = nil
+  ---@type number
+  local best_pri = -1
   for _, cap in ipairs(caps) do
-    local name = cap.capture or cap.name
+    local name = cap.capture
     if name and not NON_COLOR[name] then
-      local pri = (cap.metadata and cap.metadata.priority) or 100
+      local pri = tonumber(cap.metadata and cap.metadata.priority) or 100
       if pri >= best_pri then
         best_pri = pri
         best_color = colors.resolve(name)
@@ -77,7 +86,7 @@ local function build_ts_color_map(buf, srow, erow)
     if name and not NON_COLOR[name] then
       local r1, c1, r2, c2 = node:range() -- 0-based, end-exclusive
       idx = idx + 1
-      ranges[idx] = { r1, c1, r2, c2, colors.resolve(name), (metadata and metadata.priority) or 100, idx }
+      ranges[idx] = { r1, c1, r2, c2, colors.resolve(name), tonumber(metadata and metadata.priority) or 100, idx }
     end
   end
   -- 升序: 低优先级先填, 高优先级覆盖;同优先级按捕获序号(idx)后覆盖先
