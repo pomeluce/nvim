@@ -468,34 +468,71 @@
             nixpkgs.overlays = [ akpkgs.overlays.default ];
 
             # ── 5. Wrapped Neovim (avoids init.lua generation) ──
-            home.packages = [
-              (pkgs.wrapNeovimUnstable pkgs.neovim-unwrapped {
-                wrapRc = false;
-                extraLuaPackages = ps: [
-                  ps.tomlua
-                ];
-                wrapperArgs =
-                  lib.optionals (cfg.extraPackages ++ filteredDefaults != [ ]) [
-                    "--suffix"
-                    "PATH"
-                    ":"
-                    (lib.makeBinPath (cfg.extraPackages ++ filteredDefaults))
-                  ]
-                  ++ [
-                    # wrapRc = false skips the generated Lua dependency paths.
-                    "--suffix"
-                    "LUA_CPATH"
-                    ";"
-                    "${pkgs.luajitPackages.tomlua}/lib/lua/5.1/?.so"
-                  ];
-              })
-            ]
-            ++ [
-              (pkgs.writeShellScriptBin "akvim" ''
-                export NVIM_APPNAME=${cfg.configDir}
-                exec nvim "$@"
-              '')
-            ];
+            home.packages =
+              let
+                wrappedNeovim =
+                  (pkgs.wrapNeovimUnstable pkgs.neovim-unwrapped {
+                    wrapRc = false;
+                    extraLuaPackages = ps: [
+                      ps.tomlua
+                    ];
+                    wrapperArgs =
+                      lib.optionals (cfg.extraPackages ++ filteredDefaults != [ ]) [
+                        "--suffix"
+                        "PATH"
+                        ":"
+                        (lib.makeBinPath (cfg.extraPackages ++ filteredDefaults))
+                      ]
+                      ++ [
+                        # wrapRc = false skips the generated Lua dependency paths.
+                        "--suffix"
+                        "LUA_CPATH"
+                        ";"
+                        "${pkgs.luajitPackages.tomlua}/lib/lua/5.1/?.so"
+                      ];
+                  }).overrideAttrs
+                    (old: {
+                      postBuild =
+                        (old.postBuild or "")
+                        + lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+
+                          for desktop in "$out"/share/applications/*.desktop; do
+                            [ -f "$desktop" ] && [ ! -L "$desktop" ] || continue
+                            substituteInPlace "$desktop" --replace-quiet 'Name=Neovim wrapper' 'Name=Neovim'
+                          done
+                        '';
+                    });
+
+                akvimBin = pkgs.writeShellScriptBin "akvim" ''
+                  export NVIM_APPNAME=${cfg.configDir}
+                  exec nvim "$@"
+                '';
+
+                akvimDesktop = pkgs.runCommand "akvim-desktop" { } ''
+                  install -Dm644 ${./assets/akvim.png} "$out/share/icons/hicolor/256x256/apps/akvim.png"
+
+                  if [ -f "${pkgs.neovim-unwrapped}/share/applications/org.neovim.nvim.desktop" ]; then
+                    neovimDesktop="${pkgs.neovim-unwrapped}/share/applications/org.neovim.nvim.desktop"
+                  elif [ -f "${pkgs.neovim-unwrapped}/share/applications/nvim.desktop" ]; then
+                    neovimDesktop="${pkgs.neovim-unwrapped}/share/applications/nvim.desktop"
+                  else
+                    echo "No Neovim desktop entry found in ${pkgs.neovim-unwrapped}/share/applications" >&2
+                    exit 1
+                  fi
+
+                  mkdir -p "$out/share/applications"
+                  substitute "$neovimDesktop" "$out/share/applications/akvim.desktop" \
+                    --replace-fail 'Name=Neovim' 'Name=Akiron Nvim' \
+                    --replace-fail 'TryExec=nvim' 'TryExec=akvim' \
+                    --replace-fail 'Exec=nvim %F' 'Exec=akvim %F' \
+                    --replace-fail 'Icon=nvim' 'Icon=akvim'
+                '';
+              in
+              [
+                wrappedNeovim
+                akvimBin
+              ]
+              ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ akvimDesktop ];
 
             # ── 6. Environment variables ──
             home.sessionVariables = lib.mkMerge [
@@ -580,50 +617,89 @@
             '';
           };
 
-          checks = {
-            package-build = pkgs.runCommand "akiron-vim-package-build-check" { } ''
-              test -f ${akvimPackage}/init.lua
-              test -d ${akvimPackage}/lua
-              test -d ${akvimPackage}/colors
-              test -d ${akvimPackage}/after
-              test -d ${akvimPackage}/snippets
-              test -d ${akvimPackage}/types
-              touch $out
-            '';
+          checks =
+            let
+              homeManagerMinimal =
+                (home-manager.lib.homeManagerConfiguration {
+                  inherit pkgs;
+                  modules = [
+                    self.homeManagerModules.default
+                    {
+                      home.username = "akiron-vim-minimal-test";
+                      home.homeDirectory = "/home/akiron-vim-minimal-test";
+                      home.stateVersion = "26.11";
 
-            home-manager-module =
-              (home-manager.lib.homeManagerConfiguration {
-                inherit pkgs;
-                modules = [
-                  self.homeManagerModules.default
-                  {
-                    home.username = "akiron-vim-test";
-                    home.homeDirectory = "/home/akiron-vim-test";
-                    home.stateVersion = "26.11";
+                      programs.akvim = {
+                        enable = true;
+                        profile = "minimal";
+                      };
+                    }
+                  ];
+                }).activationPackage;
+            in
+            {
+              package-build = pkgs.runCommand "akiron-vim-package-build-check" { } ''
+                test -f ${akvimPackage}/init.lua
+                test -d ${akvimPackage}/lua
+                test -d ${akvimPackage}/colors
+                test -d ${akvimPackage}/after
+                test -d ${akvimPackage}/snippets
+                test -d ${akvimPackage}/types
+                touch $out
+              '';
 
-                    programs.akvim.enable = true;
-                  }
-                ];
-              }).activationPackage;
+              home-manager-module =
+                (home-manager.lib.homeManagerConfiguration {
+                  inherit pkgs;
+                  modules = [
+                    self.homeManagerModules.default
+                    {
+                      home.username = "akiron-vim-test";
+                      home.homeDirectory = "/home/akiron-vim-test";
+                      home.stateVersion = "26.11";
 
-            home-manager-module-minimal =
-              (home-manager.lib.homeManagerConfiguration {
-                inherit pkgs;
-                modules = [
-                  self.homeManagerModules.default
-                  {
-                    home.username = "akiron-vim-minimal-test";
-                    home.homeDirectory = "/home/akiron-vim-minimal-test";
-                    home.stateVersion = "26.11";
+                      programs.akvim.enable = true;
+                    }
+                  ];
+                }).activationPackage;
 
-                    programs.akvim = {
-                      enable = true;
-                      profile = "minimal";
-                    };
-                  }
-                ];
-              }).activationPackage;
-          };
+              home-manager-module-minimal = homeManagerMinimal;
+            }
+            // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+              desktop-entries = pkgs.runCommand "akiron-vim-desktop-entries-check" { } ''
+                apps="${homeManagerMinimal}/home-path/share/applications"
+                icon="${homeManagerMinimal}/home-path/share/icons/hicolor/256x256/apps/akvim.png"
+
+                if [ -f "$apps/org.neovim.nvim.desktop" ]; then
+                  neovimDesktop="$apps/org.neovim.nvim.desktop"
+                else
+                  neovimDesktop="$apps/nvim.desktop"
+                fi
+
+                test -f "$neovimDesktop"
+                grep -qx 'Name=Neovim' "$neovimDesktop"
+                ! grep -q 'Name=Neovim wrapper' "$neovimDesktop"
+
+                akvimDesktop="$apps/akvim.desktop"
+                test -f "$akvimDesktop"
+                grep -qx 'Name=Akiron Nvim' "$akvimDesktop"
+                grep -qx 'TryExec=akvim' "$akvimDesktop"
+                grep -qx 'Exec=akvim %F' "$akvimDesktop"
+                grep -qx 'Icon=akvim' "$akvimDesktop"
+
+                diff -u \
+                  <(sed -e 's/^Name=Neovim$/Name=Akiron Nvim/' \
+                        -e 's/^TryExec=nvim$/TryExec=akvim/' \
+                        -e 's/^Exec=nvim %F$/Exec=akvim %F/' \
+                        -e 's/^Icon=nvim$/Icon=akvim/' "$neovimDesktop") \
+                  "$akvimDesktop"
+
+                test -f "$icon"
+                cmp -s ${./assets/akvim.png} "$icon"
+
+                touch "$out"
+              '';
+            };
         };
     };
 }
