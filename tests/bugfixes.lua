@@ -253,28 +253,41 @@ do
   assert(ts_spec and type(ts_spec.build) == 'function', 'nvim-treesitter spec must define a build function')
 
   local update_calls = 0
+  local last_update_targets
   local installed_parsers = {}
+  local available_parsers
   package.loaded['nvim-treesitter'] = {
     get_installed = function() return installed_parsers end,
-    update = function() update_calls = update_calls + 1 end,
+    get_available = function() return available_parsers end,
+    update = function(targets)
+      update_calls = update_calls + 1
+      last_update_targets = targets
+    end,
   }
 
   -- 0 installed parsers -> no-op returns true
+  available_parsers = { 'lua', 'http' }
   vim.fn.executable = function() return 0 end
   assert(ts_spec.build() == true, 'build must succeed cleanly with 0 installed parsers')
   assert(update_calls == 0, 'ts.update must not run with 0 installed parsers')
 
+  -- Only orphaned/unsupported parsers -> no-op returns true even without C compiler
+  installed_parsers = { 'kulala_http' }
+  assert(ts_spec.build() == true, 'build must skip orphaned unsupported parsers')
+  assert(update_calls == 0, 'ts.update must not run when only unsupported parsers are installed')
+
   -- Installed parsers without C compiler -> returns false + warning message
-  installed_parsers = { 'lua' }
+  installed_parsers = { 'lua', 'kulala_http' }
   vim.env.CC = nil
   local res_no_cc, err_no_cc = ts_spec.build()
   assert(res_no_cc == false and tostring(err_no_cc):find('No C compiler', 1, true), 'build must return false with message when C compiler is missing')
   assert(update_calls == 0, 'ts.update must not run without C compiler')
 
-  -- Installed parsers with cc -> invokes ts.update and returns true
+  -- Installed parsers with cc -> invokes ts.update with only available parsers and returns true
   vim.fn.executable = function(cmd) return cmd == 'cc' and 1 or 0 end
   assert(ts_spec.build() == true, 'build must return true when C compiler is present')
   assert(update_calls == 1, 'ts.update must run when parsers are installed and cc is available')
+  assert(vim.deep_equal(last_update_targets, { 'lua' }), 'ts.update must filter out unsupported parsers like kulala_http')
 
   vim.env.CC = orig_cc
   vim.fn.executable = orig_executable
