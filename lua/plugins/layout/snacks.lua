@@ -40,7 +40,23 @@ vim.api.nvim_create_autocmd('VimEnter', {
             { section = 'keys', padding = 1, gap = 1 },
           },
         },
+        image = {},
       })
+
+      -- snacks loads on VimEnter, after buffers from the command line were read; attach those now.
+      -- Scheduled so that :edit! fires BufReadCmd outside the non-nested VimEnter callback.
+      Snacks.image.setup()
+      vim.schedule(function()
+        for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+          if vim.api.nvim_buf_is_loaded(buf) then
+            if Snacks.image.supports_file(vim.api.nvim_buf_get_name(buf)) then
+              vim.api.nvim_buf_call(buf, function() vim.cmd.edit({ bang = true }) end)
+            else
+              vim.api.nvim_exec_autocmds('FileType', { group = 'snacks.image', buffer = buf })
+            end
+          end
+        end
+      end)
 
       local map = vim.keymap.set
       map('n', '<leader>ff', function() Snacks.picker.smart({ multi = { 'buffers', 'files' } }) end, { desc = 'Smart file picker' })
