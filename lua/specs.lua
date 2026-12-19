@@ -57,6 +57,15 @@ return {
       local ts = require('nvim-treesitter')
       local installed = ts.get_installed and ts.get_installed() or {}
       if #installed == 0 then return true end
+      local targets = installed
+      if ts.get_available then
+        local available = {}
+        for _, lang in ipairs(ts.get_available()) do
+          available[lang] = true
+        end
+        targets = vim.tbl_filter(function(lang) return available[lang] end, installed)
+        if #targets == 0 then return true end
+      end
       local candidates = { 'cc', 'gcc', 'clang' }
       if vim.env.CC and vim.env.CC ~= '' then table.insert(candidates, 1, vim.env.CC) end
       local has_compiler = false
@@ -67,7 +76,7 @@ return {
         end
       end
       if not has_compiler then return false, 'No C compiler found in PATH; skipping :TSUpdate' end
-      ts.update(nil, { summary = true })
+      ts.update(targets, { summary = true })
       return true
     end,
   },
