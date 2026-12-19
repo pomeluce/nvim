@@ -43,7 +43,8 @@
             unzip
             luajitPackages.jsregexp
             luajitPackages.tomlua
-          ] ++ pkgs.lib.optionals stdenv.hostPlatform.isLinux [ wl-clipboard ];
+          ]
+          ++ pkgs.lib.optionals stdenv.hostPlatform.isLinux [ wl-clipboard ];
 
           lsp = [
             bash-language-server
@@ -393,22 +394,38 @@
                   };
                   VSC_JAVA_DEBUG = lib.mkOption {
                     type = lib.types.nullOr lib.types.str;
-                    default = if cfg.features.dap.enable then "${pkgs.vscode-extensions.vscjava.vscode-java-debug}/share/vscode/extensions/vscjava.vscode-java-debug" else null;
+                    default =
+                      if cfg.features.dap.enable then
+                        "${pkgs.vscode-extensions.vscjava.vscode-java-debug}/share/vscode/extensions/vscjava.vscode-java-debug"
+                      else
+                        null;
                     description = "vscode-java-debug extension path.";
                   };
                   VSC_JAVA_TEST = lib.mkOption {
                     type = lib.types.nullOr lib.types.str;
-                    default = if cfg.features.dap.enable then "${pkgs.vscode-extensions.vscjava.vscode-java-test}/share/vscode/extensions/vscjava.vscode-java-test" else null;
+                    default =
+                      if cfg.features.dap.enable then
+                        "${pkgs.vscode-extensions.vscjava.vscode-java-test}/share/vscode/extensions/vscjava.vscode-java-test"
+                      else
+                        null;
                     description = "vscode-java-test extension path.";
                   };
                   VSC_CPPTOOLS_DEBUG = lib.mkOption {
                     type = lib.types.nullOr lib.types.str;
-                    default = if cfg.features.dap.enable then "${pkgs.vscode-extensions.ms-vscode.cpptools}/share/vscode/extensions/ms-vscode.cpptools" else null;
+                    default =
+                      if cfg.features.dap.enable then
+                        "${pkgs.vscode-extensions.ms-vscode.cpptools}/share/vscode/extensions/ms-vscode.cpptools"
+                      else
+                        null;
                     description = "vscode-cpptools extension path.";
                   };
                   VSC_FIREFOX_DEBUG = lib.mkOption {
                     type = lib.types.nullOr lib.types.str;
-                    default = if cfg.features.dap.enable then "${pkgs.vscode-extensions.firefox-devtools.vscode-firefox-debug}/share/vscode/extensions/firefox-devtools.vscode-firefox-debug" else null;
+                    default =
+                      if cfg.features.dap.enable then
+                        "${pkgs.vscode-extensions.firefox-devtools.vscode-firefox-debug}/share/vscode/extensions/firefox-devtools.vscode-firefox-debug"
+                      else
+                        null;
                     description = "vscode-firefox-debug extension path.";
                   };
                 };
@@ -509,7 +526,7 @@
                 '';
 
                 akvimDesktop = pkgs.runCommand "akvim-desktop" { } ''
-                  install -Dm644 ${./assets/akvim.png} "$out/share/icons/hicolor/256x256/apps/akvim.png"
+                  install -Dm644 ${./assets/akvim.png} "$out/share/icons/hicolor/128x128/apps/akvim.png"
 
                   if [ -f "${pkgs.neovim-unwrapped}/share/applications/org.neovim.nvim.desktop" ]; then
                     neovimDesktop="${pkgs.neovim-unwrapped}/share/applications/org.neovim.nvim.desktop"
@@ -599,23 +616,23 @@
                   pkgs.home-manager
                 ];
 
-            shellHook = ''
-              unset NVIM_APPNAME
-              export LUA_CPATH="${pkgs'.luajitPackages.tomlua}/lib/lua/5.1/?.so;$LUA_CPATH"
-              if [ -z "$AKVIM_DEV_LINKED" ]; then
-                export AKVIM_DEV_LINKED=1
-                if [ -d ~/.config/nvim ] && [ ! -L ~/.config/nvim ]; then
-                  echo "WARNING: ~/.config/nvim is a real directory, not linking."
-                else
-                  ln -sfn "$PWD" ~/.config/nvim
-                  echo " repo linked to ~/.config/nvim"
+              shellHook = ''
+                unset NVIM_APPNAME
+                export LUA_CPATH="${pkgs'.luajitPackages.tomlua}/lib/lua/5.1/?.so;$LUA_CPATH"
+                if [ -z "$AKVIM_DEV_LINKED" ]; then
+                  export AKVIM_DEV_LINKED=1
+                  if [ -d ~/.config/nvim ] && [ ! -L ~/.config/nvim ]; then
+                    echo "WARNING: ~/.config/nvim is a real directory, not linking."
+                  else
+                    ln -sfn "$PWD" ~/.config/nvim
+                    echo " repo linked to ~/.config/nvim"
+                  fi
                 fi
-              fi
-              echo "AkironVim dev environment"
-              echo "  nvim -> uses repo files directly (for dev/debug)"
-              echo "  akvim -> flake-managed (~/.config/akvim/)"
-            '';
-          };
+                echo "AkironVim dev environment"
+                echo "  nvim -> uses repo files directly (for dev/debug)"
+                echo "  akvim -> flake-managed (~/.config/akvim/)"
+              '';
+            };
 
           checks =
             let
@@ -668,7 +685,7 @@
             // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
               desktop-entries = pkgs.runCommand "akiron-vim-desktop-entries-check" { } ''
                 apps="${homeManagerMinimal}/home-path/share/applications"
-                icon="${homeManagerMinimal}/home-path/share/icons/hicolor/256x256/apps/akvim.png"
+                icon="${homeManagerMinimal}/home-path/share/icons/hicolor/128x128/apps/akvim.png"
 
                 if [ -f "$apps/org.neovim.nvim.desktop" ]; then
                   neovimDesktop="$apps/org.neovim.nvim.desktop"
