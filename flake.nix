@@ -38,7 +38,6 @@
             imagemagick
             ripgrep
             stdenv.cc
-            translate-shell
             tree-sitter
             unzip
             luajitPackages.jsregexp

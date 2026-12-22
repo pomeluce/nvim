@@ -60,7 +60,8 @@ assert(by_name['conform.nvim'].enabled == false, 'conform.nvim must be disabled 
 
 assert(by_name['blink.cmp'].enabled == nil, 'blink.cmp must stay enabled in minimal profile')
 assert(by_name['img-clip.nvim'].enabled == nil, 'img-clip.nvim must stay enabled in minimal profile')
-assert(by_name['translate.nvim'].enabled == nil, 'translate.nvim must stay enabled in minimal profile')
+assert(by_name['http.nvim'].enabled == nil, 'http.nvim must stay enabled in minimal profile')
+assert(by_name['smart-translate.nvim'].enabled == nil, 'smart-translate.nvim must stay enabled in minimal profile')
 
 -- 4. treesitter has_c_compiler regression when vim.env.CC is nil
 ---@diagnostic disable: duplicate-set-field

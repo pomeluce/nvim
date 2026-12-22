@@ -35,7 +35,7 @@
       "src": "https://github.com/stevearc/conform.nvim"
     },
     "dropbar.nvim": {
-      "rev": "3b82a6fe9a3b600c7f897df90a562ff44f58f4f5",
+      "rev": "11df183526125bfd723ec8531c8dca908d898952",
       "src": "https://github.com/Bekaboo/dropbar.nvim"
     },
     "flash.nvim": {
@@ -53,6 +53,10 @@
     "heirline.nvim": {
       "rev": "fae936abb5e0345b85c3a03ecf38525b0828b992",
       "src": "https://github.com/rebelot/heirline.nvim"
+    },
+    "http.nvim": {
+      "rev": "f3e56c6ca6c34a110b0caacac5b8da0180c0c610",
+      "src": "https://github.com/askfiy/http.nvim"
     },
     "img-clip.nvim": {
       "rev": "99848daf801789dbebe2192b475eb887d375002c",
@@ -119,7 +123,7 @@
       "src": "https://github.com/mfussenegger/nvim-jdtls"
     },
     "nvim-lspconfig": {
-      "rev": "6658acf2ccc5234cc779207df69e0c82abb6b5f4",
+      "rev": "69e09c3172550c5c345ebdde6e57e9967733c0d9",
       "src": "https://github.com/neovim/nvim-lspconfig"
     },
     "nvim-nio": {
@@ -135,11 +139,11 @@
       "src": "https://github.com/nvim-tree/nvim-tree.lua"
     },
     "nvim-treesitter": {
-      "rev": "244098827df59251e359d0486a7b641532544aa2",
+      "rev": "7691d6af4e970f33c80369e25bd151c62b21d04d",
       "src": "https://github.com/nvim-treesitter/nvim-treesitter"
     },
     "nvim-treesitter-context": {
-      "rev": "020b45f4e7ae427bbd1f2379079c13b34319fd3b",
+      "rev": "9606338fcfa98093a17146567ca1a7dfc06fa999",
       "src": "https://github.com/nvim-treesitter/nvim-treesitter-context"
     },
     "nvim-treesitter-textobjects": {
@@ -167,6 +171,10 @@
       "rev": "d0eec75532054052517b493f70d9e804fb40a35c",
       "src": "https://github.com/MeanderingProgrammer/render-markdown.nvim"
     },
+    "smart-translate.nvim": {
+      "rev": "a56f6a284aa48885ebd7c34e5bde2b4ecc3eadea",
+      "src": "https://github.com/askfiy/smart-translate.nvim"
+    },
     "snacks.nvim": {
       "rev": "c3c86b1f7bd0b5da81f04d6a36b137ae50f2f44e",
       "src": "https://github.com/folke/snacks.nvim"
@@ -182,10 +190,6 @@
     "toggleterm.nvim": {
       "rev": "9a88eae817ef395952e08650b3283726786fb5fb",
       "src": "https://github.com/akinsho/toggleterm.nvim"
-    },
-    "translate.nvim": {
-      "rev": "1a841e56407ba02e919ed9af573dbe531404aebb",
-      "src": "https://github.com/uga-rosa/translate.nvim"
     },
     "ts-comments.nvim": {
       "rev": "a59d6092213447450191122c9346f309161504cb",

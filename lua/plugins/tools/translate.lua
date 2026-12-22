@@ -1,16 +1,23 @@
 PackUtils.on_cmd(
   { 'Translate' },
-  { name = 'translate.nvim' },
+  { name = 'smart-translate.nvim', deps = { 'http.nvim' } },
   function()
-    require('translate').setup({
-      default = { command = 'translate_shell' },
-      preset = { command = { translate_shell = { args = { '-e', 'bing' } } } },
+    require('smart-translate').setup({
+      default = {
+        cmds = {
+          source = 'auto',
+          target = 'zh-CN',
+          handle = 'float',
+          engine = 'google',
+        },
+        cache = true,
+      },
     })
   end
 )
 
 local map = vim.keymap.set
-map('n', '<leader>tr', 'viw<cmd>Translate ZH -output=replace<cr>', { desc = 'Translate text and replace (normal)' })
-map('v', '<leader>tr', ':Translate ZH -output=replace<cr>', { silent = true, desc = 'Translate text and replace (visual)' })
-map('n', '<leader>ts', 'viw<cmd>Translate ZH<cr>', { desc = 'Translate text in floating (normal)' })
-map('v', '<leader>ts', ':Translate ZH<cr>', { silent = true, desc = 'Translate text in floating (visual)' })
+map('n', '<leader>tr', 'viw:Translate --handle=replace<cr>', { silent = true, desc = 'Translate text and replace (normal)' })
+map('v', '<leader>tr', ':Translate --handle=replace<cr>', { silent = true, desc = 'Translate text and replace (visual)' })
+map('n', '<leader>ts', 'viw:Translate --handle=float<cr>', { silent = true, desc = 'Translate text in floating (normal)' })
+map('v', '<leader>ts', ':Translate --handle=float<cr>', { silent = true, desc = 'Translate text in floating (visual)' })

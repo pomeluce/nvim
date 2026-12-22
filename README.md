@@ -103,7 +103,7 @@ nvim
 
 #### 轻量 / 服务器档位（VPS 示例）
 
-对于低配服务器，可设置 `profile = "minimal"` 并与宿主配置开关联动，仅保留基础编辑工具（含 `curl`、`wl-clipboard`、`imagemagick`、`translate-shell`）与 C 编译器（`stdenv.cc`，用于按需编译 treesitter parser），断开 LSP/DAP/Formatter、可选开发运行时工具（`nodejs` / `websocat` / `grpcurl`）及 `JAVA_LOMBOK`/`VSC_*` 闭包依赖，同时自动将 `[features]` 中的 `lsp` / `dap` / `formatters` 设为 `false`，同步关闭 Neovim 侧对应插件与功能：
+对于低配服务器，可设置 `profile = "minimal"` 并与宿主配置开关联动，仅保留基础编辑工具（含 `curl`、`wl-clipboard`、`imagemagick`）与 C 编译器（`stdenv.cc`，用于按需编译 treesitter parser），断开 LSP/DAP/Formatter、可选开发运行时工具（`nodejs` / `websocat` / `grpcurl`）及 `JAVA_LOMBOK`/`VSC_*` 闭包依赖，同时自动将 `[features]` 中的 `lsp` / `dap` / `formatters` 设为 `false`，同步关闭 Neovim 侧对应插件与功能：
 
 ```nix
 programs.akvim = {
@@ -137,7 +137,6 @@ programs.akvim = {
       grpcurl              # gRPC 调用支持（可选）
 
       # === 插件外部依赖 ===
-      translate-shell      # translate.nvim
       imagemagick          # img-clip.nvim
 
       # === LSP ===
